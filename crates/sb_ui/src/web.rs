@@ -10,8 +10,6 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Document, Element, Event, HtmlElement, HtmlTextAreaElement};
 
-const GAYA: &str = include_str!("../../../web/antarmuka.css");
-
 pub struct Ui {
     d: Document,
     lapis: Element,
@@ -40,7 +38,7 @@ impl Ui {
                 l
             }
         };
-        lapis.set_inner_html(&format!(r#"<style>{GAYA}</style>{}<div id="ui-menu" class="ui-menu" hidden></div>"#, rangka()));
+        lapis.set_inner_html(&format!(r#"{}<div id="ui-menu" class="ui-menu" hidden></div>"#, rangka()));
         let menu = d.get_element_by_id("ui-menu").ok_or("menu tidak terpasang")?;
         let antre = Rc::new(RefCell::new(vec![]));
         let (masuk, dok) = (antre.clone(), d.clone());
@@ -124,14 +122,6 @@ impl Ui {
         }
         self.html_lalu = h;
         self.layar_lalu = l.clone();
-    }
-
-    /// Taruh teks simpanan hasil ekspor di kotak Setelan supaya bisa disalin.
-    pub fn isi_ekspor(&mut self, teks: &str) {
-        if let Some(t) = teks_simpanan(&self.d) {
-            t.set_value(teks);
-            t.select();
-        }
     }
 
     /// Aksi yang ditekan sejak pemanggilan terakhir.

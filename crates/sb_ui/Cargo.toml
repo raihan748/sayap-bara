@@ -12,4 +12,4 @@ sb_isi.workspace = true
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3"
 wasm-bindgen = "=0.2.130"
-web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement", "CssStyleDeclaration", "DomTokenList", "DomStringMap", "Node", "Event", "EventTarget", "MouseEvent", "PointerEvent"] }
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement", "CssStyleDeclaration", "DomTokenList", "DomStringMap", "Node", "NodeList", "Event", "EventTarget", "MouseEvent", "PointerEvent"] }

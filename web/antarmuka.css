@@ -9,6 +9,8 @@ body[data-layar=terbang] #lapis:not(.ui-menu-buka) .ui-hud{display:block}
 
 .ui-regu{position:absolute;left:var(--tepi);top:calc(10px + var(--atas));display:grid;grid-template-columns:repeat(3,48px);gap:6px}
 .ui-potret{display:grid;gap:3px;justify-items:center}
+/* tempat potret tetap walau kosong, supaya letak tombolnya tidak bergeser */
+.ui-regu .ui-potret[hidden]{display:grid!important;visibility:hidden}
 .ui-inisial{position:relative;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:radial-gradient(var(--wedel) 58%,transparent 60%),conic-gradient(var(--kunyit) var(--ulti,0%),rgb(247 230 196/.25) 0)}
 .ui-inisial svg{position:absolute;width:30px;height:30px;opacity:.85}
 .ui-inisial b{position:relative;font-size:20px;color:var(--gading)}
