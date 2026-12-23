@@ -1,6 +1,6 @@
 # Desain Game: Sayap Bara, Edisi Rust
 
-Status: rancangan, menunggu persetujuan. Tanggal: 23 Desember 2026.
+Status: disetujui 23 Desember 2026. Tambahan pada hari yang sama: model dibuat di Blender (bagian 8) dan alasan untuk kembali (bagian 14).
 
 ## 1. Apa yang sudah dimiliki referensi
 
@@ -210,7 +210,7 @@ Ini target rancangan, belum terbukti. Bot di Fase 5 mengukur waktu minimum tiap 
 
 - **Menara Seribu Sayap**: lantai acak, pilih satu berkah tiap 3 lantai, bos tiap 10 lantai.
 - **Gerhana 1–5**: ulang cerita dengan musuh yang punya pola baru dan pusaka lebih langka.
-- **Tantangan Harian**: benih acak dari tanggal, sama untuk semua pemain, tanpa server.
+- **Tantangan Harian** versi sulit. Versi dasarnya sudah ada sejak pulau pertama, lihat bagian 14.
 - **Rangkaian bos** dan **adu waktu melawan bayangan rekor sendiri**.
 
 ## 8. Arah visual: "Batik Cahaya"
@@ -221,13 +221,21 @@ Dunia bergaya lukisan hangat dengan bayangan panjang. Tenaga naga digambar sebag
 |---|---|---|---|
 | Bayangan medan | Peta bayangan radius 105 m | **Peta cakrawala** dipanggang saat dimuat: seluruh gunung punya bayangan panjang yang bergerak sepanjang hari | 1 bacaan tekstur |
 | Permukaan tanah | Satu tekstur warna buram | 8 bahan (rumput, sawah, tanah, batu, pasir, salju, abu, lahar) berbaur menurut tinggi | 2–3 bacaan |
-| Pohon | Gumpalan polos | Daun berlapis dengan cahaya tembus, 3 tingkat rincian, lalu gambar tiruan untuk yang jauh | Lebih murah |
-| Rumah | Satu bentuk diulang berbaris | Rangkaian modul: joglo, gadang, honai, tongkonan, rumah apung. Jendela menyala saat malam | Sama |
+| Pohon | Gumpalan polos | Model Blender: daun berlapis dengan cahaya tembus, 3 tingkat rincian, lalu gambar tiruan untuk yang jauh | Lebih murah |
+| Rumah | Satu bentuk diulang berbaris | Model Blender dari rangkaian modul: joglo, gadang, honai, tongkonan, rumah apung. Jendela menyala saat malam | Sama |
 | Laut | Baik | Ditambah kedalaman, buih mengikuti pantai, dan jejak saat naga meluncur rendah | Sama |
-| Naga | Sudah bagus | Sayap tembus cahaya, sisik berkilau, motif batik berdenyut mengikuti meter, 6 bentuk tubuh | Sedikit naik |
+| Naga | Sudah bagus | Model Blender dengan otot dan sisik yang dipanggang dari versi rinci, sayap tembus cahaya, sisik berkilau, motif batik berdenyut mengikuti meter, 6 bentuk tubuh | Sedikit naik |
 | Awan | Papan bertumpuk | Papan dengan pencahayaan 6 arah, digambar setengah resolusi | Lebih murah |
 | Cahaya meluber | HDR 5 tingkat | Topeng cahaya di kanal alfa, 3–4 tingkat mulai dari seperempat resolusi | Jauh lebih murah |
 | Antarmuka | Rapi, umum | Bingkai motif sesuai naga aktif, ikon digambar sendiri, dua huruf referensi dihosting sendiri | Tidak ada |
+
+### Model dari Blender
+
+Naga, pohon, rumah, musuh, bos, dan penunggang dibuat di Blender 4.2. Medan, langit, laut, awan, dan cahaya jurus tetap dibuat kode, karena lebih ringan dan bisa berubah sepanjang hari.
+
+- Tiap model lahir dari skrip Python di `alat/blender/`, lalu disimpan juga sebagai berkas `.blend`. Anda bisa membuka dan menyuntingnya dengan tangan, dan hasil suntingan itu yang diekspor.
+- Versi rinci dibuat dulu, lalu lekuk otot, sisik, dan bayangan celahnya dipanggang ke versi ringan.
+- Enam bentuk tubuh naga masing-masing satu model dasar. Tanduk, ekor, motif, warna, dan tahap evolusi dipasang di atasnya, sehingga 24 naga tidak berarti 24 unduhan.
 
 **Aturan komposisi:** dari titik mana pun di udara harus terlihat minimal satu penanda besar yang mengundang (gunung, candi, pulau melayang, badai).
 
@@ -259,6 +267,51 @@ Multipemain, akun, papan peringkat daring, toko, iklan, suara pengisi, dan dukun
 ## 13. Keputusan saya yang bisa Anda ubah
 
 1. Judul tetap **Sayap Bara**, dan ini versi penuh dari cerita yang sama, bukan sekuel.
-2. Semua aset dibuat kode. Meshy dan ElevenLabs tersambung di akun Anda, tetapi memakan kredit dan memperbesar unduhan, jadi tidak dipakai.
+2. Model dibuat di Blender atas permintaan Anda. Medan, langit, laut, awan, efek, suara, dan musik tetap dibuat kode. Meshy dan ElevenLabs tersambung di akun Anda, tetapi memakan kredit, jadi tidak dipakai.
 3. Bahasa pertama hanya Indonesia.
 4. Nama naga ular memakai bentuk umum seni Nusantara. Nama tokoh suci sengaja dihindari.
+
+## 14. Alasan untuk kembali
+
+Sasarannya: pemain menutup game sambil sudah tahu apa yang ingin ia lakukan besok. Semua sistem ini berjalan tanpa server dan tanpa akun.
+
+### Di dalam satu sesi
+
+| Jarak waktu | Yang membuat pemain berkata "sekali lagi" |
+|---|---|
+| Tiap 30 detik | Terbang rendah, tepat menghindar, dan reaksi unsur memberi percikan, bunyi, dan angka beruntun |
+| Tiap 3–5 menit | Satu hadiah yang langsung terlihat: pusaka, Sisik, warga pulang, atau rekor pecah |
+| Tiap 20 menit | Hal yang benar-benar baru: naga, jurus, cara terbang, atau tempat |
+| Gagal | Ulang balapan atau menara dalam waktu kurang dari 1 detik, bayangan rekor langsung ikut terbang |
+| Akan berhenti | Api unggun: naga tidur, layar menampilkan tiga hal yang hampir tercapai, misalnya "2 km lagi telur ini menetas" |
+
+### Dari hari ke hari
+
+| Sistem | Cara kerja | Mengapa pemain kembali |
+|---|---|---|
+| **Naga yang menunggu** | Naga menyambut dengan gerak khas saat pemain datang lagi. Ikatan tinggi membuka sapaan baru. | Ada yang menyambut, sejalan dengan tema "siapa yang menjemputmu" |
+| **Penjelajahan kandang** | Kirim sampai 3 naga cadangan menjelajah 2–12 jam. Mereka pulang membawa bahan dan satu kartu cerita bergambar. | Selalu ada yang dibuka saat kembali |
+| **Telur** | Menetas setelah menempuh jarak terbang, bukan setelah menunggu. Isinya diketahui unsurnya, coraknya kejutan. | Terbang tanpa tujuan pun berguna |
+| **Tantangan Harian** | 3 tugas kecil ±10 menit, sama untuk semua pemain dari benih tanggal | Alasan singkat untuk membuka game |
+| **Pohon Lentera** | Tiap hari bermain menyalakan satu lentera di desa. Tiap 7 lentera membuka hiasan. Hari yang terlewat **tidak memadamkan** apa pun. | Kemajuan yang terlihat tanpa rasa dihukum |
+| **Pasar Purnama** | Mengikuti fase bulan sungguhan: tiga hari di sekitar purnama ada balapan malam dan corak khusus. Yang terlewat selalu kembali bulan berikutnya. | Peristiwa yang ditunggu |
+
+### Dari minggu ke minggu
+
+- **Album Lontar**: 24 naga × 4 corak batik, 14 musuh, 105 peti, 37 jurus. Halaman kosong menampilkan siluet dan petunjuk.
+- **Penguasaan**: tiap balapan dan jurus punya medali perunggu sampai emas, dan rapor terbang pribadi.
+- **Tantang teman**: rekor balapan dikemas ke dalam tautan. Teman yang membukanya balapan melawan bayangan Anda, tanpa akun.
+- **Kartu foto**: mode foto membuat gambar naga siap dibagikan.
+- **Pasang ke layar utama**, supaya membukanya semudah membuka aplikasi.
+
+### Batas yang saya pasang
+
+Game ini kemungkinan besar dimainkan anak dan remaja. Nagihnya harus datang dari serunya, bukan dari rasa takut rugi:
+
+- Tidak ada undian berbayar, hitung mundur palsu, atau hadiah yang hangus karena absen.
+- Tidak ada energi yang memaksa menunggu. Pemain boleh bermain sepuasnya.
+- Setelah 90 menit, naga mengajak beristirahat satu kali. Bisa dimatikan di setelan.
+
+### Cara membuktikannya
+
+Daya tarik tidak bisa dijamin dari rancangan, jadi diukur di G1 dengan 5 orang penguji: minimal 3 orang membuka lagi keesokan harinya **tanpa disuruh**, dan minimal 3 orang bermain lebih lama dari yang mereka rencanakan. Kalau tidak tercapai, inti permainannya yang diperbaiki, bukan ditambah hadiah.

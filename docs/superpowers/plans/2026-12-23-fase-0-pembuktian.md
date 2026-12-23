@@ -4,9 +4,9 @@
 
 **Goal:** Satu adegan yang bisa diterbangi di browser (Bara di atas Pulau Arunika) untuk membuktikan bahwa Rust + WebGL2 lebih indah dan lebih ringan daripada referensi.
 
-**Architecture:** Simulasi (`sb_sim`) dan pembangkit pulau (`sb_dunia`) murni Rust tanpa browser. `sb_gambar` menggambar lewat `glow`. `sb_app` menyatukan semuanya sebagai wasm. Semua tekstur, bentuk, dan bayangan medan dibuat kode saat dimuat.
+**Architecture:** Simulasi (`sb_sim`) dan pembangkit pulau (`sb_dunia`) murni Rust tanpa browser. `sb_gambar` menggambar lewat `glow`. `sb_app` menyatukan semuanya sebagai wasm. Pohon, rumah, dan Bara dibuat di Blender dan diunduh sebagai `.sbm`. Medan, langit, laut, awan, dan bayangan dibuat kode saat dimuat.
 
-**Tech Stack:** Rust 1.99 edisi 2024, glow 0.18, glam 0.34, wasm-bindgen 0.2.130, web-sys 0.3, GLSL ES 3.00, binaryen (`wasm-opt`) lewat npm, Node 24 untuk skrip perakit.
+**Tech Stack:** Rust 1.99 edisi 2024, glow 0.18, glam 0.34, wasm-bindgen 0.2.130, web-sys 0.3, GLSL ES 3.00, binaryen (`wasm-opt`) lewat npm, Node 24 untuk skrip perakit, Blender 4.2.23 (`D:\Blender`) untuk model.
 
 **Spec:** `docs/DESAIN_GAME.md`, `docs/RENCANA_PEMBANGUNAN.md` (Fase 0), `MASTER_PROMPT.md`
 
@@ -21,7 +21,8 @@
 - Satu utas, tanpa SharedArrayBuffer. WebGL2 adalah dasar.
 - Peta 4096×4096 m, sel 4 m.
 - Batas tingkat Sedang: ≤ 300 ribu segitiga, ≤ 150 panggilan gambar.
-- Tidak ada `unwrap` di putaran utama. Tidak ada aset unduhan. Tidak ada deploy tanpa izin.
+- Tidak ada `unwrap` di putaran utama. Tidak ada aset dari luar. Tidak ada deploy tanpa izin.
+- Batas model ada di RENCANA_PEMBANGUNAN bagian 3: Bara ≤ 9.000 segitiga dan 250 KB, pohon ≤ 200 KB, rumah ≤ 150 KB.
 
 ## Review Focus
 
@@ -43,6 +44,9 @@ crates/sb_gambar/src/              gl, bentuk, kanvas, suasana, medan, langit, l
 crates/sb_gambar/src/glsl/         shader
 crates/sb_app/src/                 lib (muat dan putaran), masukan, papan
 alat/lintasan/                     rekam.mjs, lintasan.json
+alat/blender/                      umum.py (ekspor .sbm), pohon.py, rumah.py, bara.py
+alat/model.mjs                     menjalankan Blender tanpa jendela
+model/sumber/, model/jadi/         .blend yang bisa disunting, .sbm dan WebP untuk pemain
 alat/rakit.mjs                     cargo -> wasm-bindgen -> wasm-opt -> dist/
 web/                               index.html, gaya.css, huruf/
 vercel.json
@@ -117,7 +121,7 @@ vercel.json
 
 - Medan: petak 16×16 sel berinstans dalam pohon empat, tinggi dari tekstur R32F lewat `texelFetch`, satu panggilan gambar, peralihan halus antartingkat.
 - Kanal alfa kanvas = kekuatan cahaya untuk bloom. Langit digambar sesudah benda padat.
-- Pohon: kartu daun dekat, gambar tiruan dipanggang GPU untuk yang jauh. Awan: atlas dipanggang GPU sekali saat dimuat.
+- Pohon dan rumah: model Blender (`alat/blender/pohon.py`, `rumah.py`), dibaca `sb_gambar::model::Model::baca(&[u8]) -> Result<Model, String>`. Gambar tiruan pohon jauh dipanggang GPU dari model yang sama. Awan: atlas dipanggang GPU sekali saat dimuat.
 
 - [ ] Uji inti tanpa GPU: pohon empat menutup seluruh peta tanpa tumpang tindih; `Suasana::pada` sinambung di jam 0 dan 1
 - [ ] Gambar di browser pada jam 7, 12, 17, dan 22. Konsol tanpa galat GL
@@ -129,8 +133,9 @@ vercel.json
 
 **Interfaces:** Consumes `PoseNaga`. Produces `RancanganNaga` (data warna, motif, tanduk, ekor, ukuran), `NagaGpu::baru(gl, &RancanganNaga)`, `Gerak::langkah(dt, &PoseNaga) -> &[Mat4]`
 
-- Rangka, profil badan, dan irama kepak dipindahkan dari referensi. Yang baru: sayap tembus cahaya, motif batik di kanal alfa yang menyala mengikuti `daya: f32` (0..1), bayangan naga di tanah dan di tubuhnya sendiri.
+- Badan dan sayap dibuat di Blender (`alat/blender/bara.py`) mengikuti ukuran rangka referensi, rinciannya dipanggang ke peta normal. Irama kepak dipindahkan dari referensi. Yang baru: sayap tembus cahaya, motif batik di kanal alfa yang menyala mengikuti `daya: f32` (0..1), bayangan naga di tanah dan di tubuhnya sendiri.
 
+- [ ] Uji: berkas `.sbm` rusak atau terpotong ditolak dengan pesan, bukan panik
 - [ ] Uji: bobot tiap titik berjumlah 1; indeks tulang sah; tidak ada NaN setelah 600 langkah pose acak
 - [ ] Bandingkan berdampingan dengan `01-judul.jpg`, commit
 

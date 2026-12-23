@@ -21,11 +21,12 @@ Tema yang mengikat semuanya: **"Siapa yang menjemputmu saat gelap?"** Tiap pulau
 | Yang diminta | Ukurannya |
 |---|---|
 | Berjam-jam sampai tamat | Cerita utama ±10 jam, semua isi ±29 jam, lalu mode tanpa akhir. Ada hal baru tiap 20 menit. |
+| Membuat pemain ingin kembali | Di G1, minimal 3 dari 5 penguji membuka lagi keesokan harinya tanpa disuruh. Sistemnya ada di desain bagian 14. |
 | Lebih bagus dari referensi | Menang saat dibandingkan berdampingan dengan 4 gambar di `docs/acuan/`, dari sudut pandang yang sama. |
 | Ringan di perangkat menengah-bawah | Adegan desa pada 1536×1152 di laptop ini selesai ≤ 15 ms per bingkai. Referensi butuh 29 ms. HP Android kelas bawah minimal 30 FPS. |
 | Banyak naga | 24 naga dari 6 bentuk tubuh. Siluetnya bisa dibedakan tanpa warna. |
 | Banyak pamungkas | 24 pamungkas tunggal, 12 pamungkas ganda, 1 rahasia. Dalam pertarungan, satu jurus siap tiap ±30 detik. |
-| Rust | Seluruh logika game dalam Rust. Pengecualian: GLSL untuk GPU, HTML/CSS untuk kerangka menu, perekat JS buatan `wasm-bindgen`, dan satu `sw.js` kecil. |
+| Rust | Seluruh logika game dalam Rust. Pengecualian: skrip Python Blender saat membangun model, GLSL untuk GPU, HTML/CSS untuk kerangka menu, perekat JS buatan `wasm-bindgen`, dan satu `sw.js` kecil. |
 | Vercel | Situs statis tanpa server. Unduhan pertama ≤ 3 MB terkompresi. |
 
 ## Fakta yang sudah diukur, jangan ditebak ulang
@@ -42,7 +43,7 @@ Diukur di laptop ini (Intel i3-1215U, Intel UHD) dengan kanvas 1024×768 titik C
 1. **WebGL2 lewat `glow`, perender buatan sendiri.** Bukan Bevy, bukan wgpu. Alasannya ada di rencana, bagian 2.
 2. **Simulasi terpisah total dari gambar.** `sb_sim` tidak mengenal browser maupun GPU, sehingga seluruh game bisa ditamatkan bot di terminal.
 3. **Pamungkas mengirim perintah gambar, tidak pernah menyentuh GL.** Setiap jurus bisa diuji otomatis: durasi, kerusakan, jumlah partikel, dan frekuensi kilat.
-4. **Semua aset dibuat kode saat dimuat:** medan, naga, tekstur, suara, musik. Tidak ada aset unduhan berbayar kecuali saya meminta.
+4. **Model dibuat di Blender 4.2** (`D:\Blender`) lewat skrip di `alat/blender/`: naga, pohon, rumah, musuh, bos. Hasilnya berkas `.sbm` kecil. Medan, langit, laut, awan, efek, suara, dan musik tetap dibuat kode saat dimuat. Tidak ada aset berbayar kecuali saya meminta.
 5. **Satu pulau di memori pada satu waktu.** Perpindahan pulau disamarkan oleh Gerbang Angin yang tetap bisa diterbangi.
 6. **Tanpa akun dan tanpa server.** Simpanan di perangkat, ditambah ekspor/impor berkas simpanan, karena Safari bisa menghapus simpanan situs yang 7 hari tidak disentuh.
 
@@ -52,7 +53,8 @@ Diukur di laptop ini (Intel i3-1215U, Intel UHD) dengan kanvas 1024×768 titik C
 2. **Pamungkas adalah hadiah, bukan jeda.** Hanya 8 dari 24 yang berupa adegan sinema. Sisanya dikendalikan pemain, menguasai wilayah, atau mengubah wujud naga.
 3. **Batik adalah bahasa visualnya.** Tiap naga punya satu motif yang muncul di sayap, mandala jurus, bilah nyawa, dan jejak terbangnya.
 4. **Tiap pulau mengajarkan satu cara terbang baru.** Bukan hanya ganti warna.
-5. **Cerita yang hangat.** Musuh bukan jahat, mereka lapar atau kesepian. Kanon referensi dipertahankan.
+5. **Selalu ada alasan untuk kembali.** Pemain menutup game sambil sudah tahu apa yang ingin ia lakukan besok. Nagihnya datang dari serunya, bukan dari rasa takut rugi.
+6. **Cerita yang hangat.** Musuh bukan jahat, mereka lapar atau kesepian. Kanon referensi dipertahankan.
 
 ## Cara memakai swarm
 
@@ -81,6 +83,7 @@ Deploy ke Vercel berarti menerbitkan. Minta izin saya sebelum setiap deploy prod
 - Jangan memperpanjang permainan dengan musuh yang nyawanya ditebalkan, misi salinan, atau grinding wajib.
 - Jangan membuat kilat layar penuh lebih dari 3 kali per detik. Sediakan setelan "Kurangi kilat".
 - Jangan menambah toko, iklan, pelacak, atau mata uang berbayar.
+- Jangan menghukum pemain yang absen, memakai undian berbayar, atau membuat hitung mundur palsu.
 - Jangan menulis "selesai" tanpa keluaran uji dan gambar layar.
 
 ## Mulai

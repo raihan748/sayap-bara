@@ -1,6 +1,6 @@
 # Rencana Pembangunan: Sayap Bara, Edisi Rust
 
-Status: rancangan, menunggu persetujuan. Belum ada kode game yang ditulis.
+Status: disetujui 23 Desember 2026. Fase 0 sedang dikerjakan.
 
 ## 1. Titik awal
 
@@ -55,8 +55,12 @@ sayap-bara/
     sb_ui        menu dan papan permainan (HTML/CSS lewat web-sys)
     sb_app       titik masuk wasm, putaran, input, simpanan
   alat/
+    blender      skrip Python pembuat model, pengekspor ke .sbm
     bot          menamatkan game tanpa layar
     neraca       menghitung XP, Sisik, durasi
+  model/
+    sumber       berkas .blend yang bisa disunting tangan
+    jadi         berkas .sbm dan tekstur WebP yang diunduh pemain
   web/           index.html, gaya.css, huruf, sw.js, manifest
   vercel.json
 ```
@@ -114,6 +118,25 @@ Karena jurus hanya mengirim `PerintahVfx`, semua 37 jurus diperiksa otomatis di 
 6. **Anggaran tumpukan partikel** dihitung per bingkai. Kalau luas partikel melewati batas, jumlahnya dikurangi, bukan bingkainya yang tersendat.
 7. **Semua shader dan benda jurus disiapkan saat dimuat.** Ini mencegah lonjakan seperti pada Guntur.
 
+### Model dari Blender
+
+Blender 4.2.23 sudah ada di `D:\Blender`. Ia hanya dipakai saat membangun, tidak ikut diunduh pemain.
+
+1. `node alat/model.mjs [nama]` menjalankan Blender tanpa jendela: skrip membuat model, menyimpan `.blend`, memanggang rincian, lalu mengekspor.
+2. Kalau `.blend` lebih baru daripada skripnya, berarti ada suntingan tangan. Pengekspor memakai berkas itu dan tidak menimpanya.
+3. Hasilnya `.sbm`: posisi 16 bit, normal 16 bit, warna, UV, dan bobot tulang, ±24 bita per titik. Tanpa pustaka pembaca glTF di dalam wasm.
+4. Rangka dan nama tulang naga ditetapkan di `sb_kontrak`. Pengekspor menolak model yang tulangnya tidak cocok.
+
+| Model | Batas segitiga (dekat / sedang) | Batas unduhan |
+|---|---|---|
+| Naga, tiap bentuk tubuh | 9.000 / 3.000 | 250 KB beserta tekstur |
+| Pohon, tiap jenis | 260 / 80, lalu gambar tiruan | 200 KB untuk semua jenis satu pulau |
+| Rumah, tiap jenis | 900 / 250 | 150 KB untuk semua jenis satu pulau |
+| Musuh kecil | 1.500 / 500 | 60 KB |
+| Bos | 14.000 | 350 KB |
+
+Unduhan pertama hanya memuat Bara dan Arunika, tetap ≤ 3 MB. Model pulau lain diambil saat Gerbang Angin dilewati.
+
 ### Batas biaya per tingkat
 
 | | Rendah | Sedang | Tinggi |
@@ -141,10 +164,11 @@ Tiap fase berakhir dengan versi yang bisa dimainkan.
 | 0.1 Pasang target wasm, `wasm-bindgen`, `wasm-opt`; `git init`; ruang kerja | Halaman kosong tampil dari `dist/` |
 | 0.2 Tulis `sb_kontrak` lengkap | Kompilasi bersih, uji lolos |
 | 0.3 Rekam lintasan terbang referensi untuk 12 pola kemudi | Berkas acuan tersimpan di `alat/lintasan/` |
-| 0.4 Satu adegan: medan Arunika, langit, laut, Bara terbang | Lebih indah dari `03-desa.jpg`, ≤ 15 ms pada 1536×1152 |
-| 0.5 Tautan pratinjau Vercel | Terbuka di HP Anda |
+| 0.4 Jalur Blender: pohon, rumah, dan Bara | Tampil di game dari berkas `.sbm`, dalam batas segitiga dan unduhan |
+| 0.5 Satu adegan: medan Arunika, langit, laut, Bara terbang | Lebih indah dari `03-desa.jpg`, ≤ 15 ms pada 1536×1152 |
+| 0.6 Tautan pratinjau Vercel | Terbuka di HP Anda |
 
-**G0.** Kalau 0.4 gagal, pilihan mesin ditinjau ulang sebelum ada kerja lain yang dibuang.
+**G0.** Kalau 0.5 gagal, pilihan mesin ditinjau ulang sebelum ada kerja lain yang dibuang.
 
 ### Fase 1: Mesin (gelombang swarm 1)
 
@@ -156,7 +180,7 @@ Tiap fase berakhir dengan versi yang bisa dimainkan.
 | 1D | Tempur dan AI | `sb_sim/tempur` | 14 musuh, 8 reaksi, uji per unsur |
 | 1E | Suara | `sb_suara` | 60 bunyi, 1 lagu, tanpa pecah |
 | 1F | Antarmuka dan input | `sb_ui`, `sb_app/input` | Sentuh, papan ketik, gamepad, 360 px sampai 1920 px |
-| 1G | Perakit naga | `sb_gambar/naga` | 6 bentuk tubuh terbaca dari siluet hitam |
+| 1G | Model naga | `alat/blender/naga`, `sb_gambar/naga` | 6 bentuk tubuh terbaca dari siluet hitam |
 
 Urutan: 1A, 1B, 1C, 1D bersamaan. Lalu 1E, 1F, 1G.
 
@@ -164,7 +188,9 @@ Urutan: 1A, 1B, 1C, 1D bersamaan. Lalu 1E, 1F, 1G.
 
 Pengarah membuat contoh emas: Bara lengkap, dan satu pamungkas untuk tiap tipe (Surya Runtuh, Seribu Kunang, Hutan Menelan, Naga Langit). Lalu swarm mengerjakan misi 1–6, Akar Murka, desa, menara, balapan, dan simpanan.
 
-**G1.** Anda memainkan ±1 jam. Pertanyaannya hanya satu: apakah Anda ingin lanjut? Kalau tidak, inti permainan diperbaiki dulu.
+Alasan untuk kembali (desain bagian 14) ikut dibangun di sini, bukan ditempel di akhir: sambutan naga, penjelajahan kandang, telur, Tantangan Harian dasar, Pohon Lentera, layar api unggun, dan bayangan rekor. Semuanya di `sb_sim/kembali`, memakai jam perangkat, dan diuji dengan jam yang dimundurkan, dimajukan, dan berganti zona waktu.
+
+**G1.** Anda dan 5 penguji memainkan ±1 jam. Lolos bila Anda ingin lanjut, dan minimal 3 dari 5 penguji membuka lagi keesokan harinya tanpa disuruh. Kalau tidak, inti permainan diperbaiki dulu.
 
 ### Fase 3: Pulau 2–4
 
@@ -176,7 +202,7 @@ Susunan sama. Naga ke-13 sampai ke-24, 12 pamungkas ganda, duel Raka, Sang Gerha
 
 ### Fase 5: Akhir permainan dan pemolesan
 
-Menara Seribu Sayap, Gerhana 1–5, Tantangan Harian, Nagaraja. Bot menamatkan cerita. Penyeimbangan angka. Aksesibilitas. Pemeriksaan tiap jurus dan tiap pulau berdampingan dengan acuan.
+Menara Seribu Sayap, Gerhana 1–5, Tantangan Harian sulit, Pasar Purnama, Album Lontar lengkap, tantang teman lewat tautan, kartu foto, Nagaraja. Bot menamatkan cerita. Penyeimbangan angka. Aksesibilitas. Pemeriksaan tiap jurus dan tiap pulau berdampingan dengan acuan.
 
 ### Fase 6: Rilis
 
@@ -227,6 +253,8 @@ SELESAI     cargo test -p sb_vfx kilat ; ?adegan=jurus-kilat pada 3 tingkat mutu
 | Pemeriksa jurus | 37 jurus: durasi, kerusakan, partikel, frekuensi kilat |
 | Adegan uji `?adegan=` | Gambar tiap naga, jurus, dan pulau untuk dibandingkan |
 | Pengukur `?ukur=` | Waktu per bingkai dengan cara yang sama seperti bagian 1 |
+| Pemeriksa model | Batas segitiga, tulang sah, bobot berjumlah 1, ukuran unduhan |
+| Sistem kembali | Absen seminggu tidak menghilangkan apa pun, jam yang diubah tidak merusak simpanan |
 | Perangkat asli | Minimal satu HP Android kelas bawah milik Anda |
 
 Bot membuktikan game bisa ditamatkan, bukan bahwa game itu seru. Rasa seru hanya bisa dinilai manusia, dan itu gunanya G1.
@@ -268,6 +296,8 @@ Bot membuktikan game bisa ditamatkan, bukan bahwa game itu seru. Rasa seru hanya
 | Hasil swarm tidak seragam | Gaya jurus berbeda-beda | Contoh emas lebih banyak, satu peninjau untuk semua jurus |
 | HP panas lalu melambat | FPS turun setelah 10 menit | Batasi 30 FPS di tingkat rendah |
 | Simpanan hilang di Safari | Situs tidak dibuka 7 hari | Ekspor berkas, ajakan pasang ke layar utama |
+| Model Blender membengkakkan unduhan | Batas di bagian 3 terlewati | Pakai ulang satu tubuh untuk beberapa naga, kecilkan tekstur sebelum mengurangi bentuk |
+| Pemain tidak kembali | Kurang dari 3 dari 5 penguji G1 | Perbaiki terbang dan tempur dulu, jangan menambah hadiah |
 | Disk penuh | Sisa < 6 GB | Bersihkan worktree, kurangi subagent |
 | Rancangan 29 jam meleset | Misi pertama jauh dari 9,5 menit | Hitung ulang di G1 sebelum enam pulau dibuat |
 

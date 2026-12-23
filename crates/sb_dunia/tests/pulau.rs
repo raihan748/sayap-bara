@@ -1,6 +1,7 @@
 use sb_dunia::arunika::{DESA, GUNUNG};
 use sb_dunia::{Arunika, JenisRumah, N, PARUH, Pembangun, Pulau, SEL};
-use sb_kontrak::Medan;
+use sb_kontrak::matahari::arah_matahari;
+use sb_kontrak::{Acak, Medan};
 use std::sync::LazyLock;
 
 static PULAU: LazyLock<Pulau> = LazyLock::new(|| Pembangun::baru(7341).jadi());
@@ -75,15 +76,42 @@ fn puncak_disinari_lebih_dulu_daripada_lembah_baratnya() {
     assert!(((puncak.0 as f32 * SEL - PARUH) - GUNUNG.0).abs() < 200.0);
 }
 
+/// Sapuan bayangan dibandingkan dengan menembakkan sinar satu per satu lewat medan.
 #[test]
-fn laut_dalam_umumnya_disinari_sepanjang_hari() {
-    // karst boleh membayangi sebagian laut, jadi yang diperiksa nilai tengahnya
-    for paruh in 0..2 {
-        let mut v: Vec<u8> = (0..N * N)
-            .filter(|k| PULAU.tinggi[k / N * (N + 1) + k % N] < -20.0)
-            .map(|k| PULAU.surya[k * 2 + paruh])
-            .collect();
-        v.sort_unstable();
-        assert!(v[v.len() / 2] < 10, "paruh {paruh}: {}", v[v.len() / 2]);
+fn sapuan_surya_cocok_dengan_tembakan_sinar() {
+    let mut r = Acak::baru(11);
+    let (mut gelap, mut terang, mut salah) = (0, 0, 0);
+    for _ in 0..500 {
+        let (i, j) = ((r.f() * (N - 1) as f32) as usize, (r.f() * (N - 1) as f32) as usize);
+        let (x, z) = ((i as f32 + 0.5) * SEL - PARUH, (j as f32 + 0.5) * SEL - PARUH);
+        for (sore, porsi) in [(0, 0.1f32), (0, 0.25), (0, 0.5), (1, 0.1), (1, 0.25), (1, 0.5)] {
+            let jam = if sore == 1 { 0.75 - 0.25 * porsi } else { 0.25 + 0.25 * porsi };
+            let s = arah_matahari(jam);
+            let datar = s.x.hypot(s.z);
+            let y0 = PULAU.tanah(x, z).max(0.0);
+            // jarak tegak terkecil antara sinar dan tanah di sepanjang jalannya
+            let mut lega = f32::MAX;
+            let mut d = 12.0;
+            while d < 4200.0 && y0 + d * s.y / datar < 620.0 {
+                let (px, pz) = (x + s.x / datar * d, z + s.z / datar * d);
+                if px.abs() > PARUH || pz.abs() > PARUH {
+                    break;
+                }
+                lega = lega.min(y0 + d * s.y / datar - PULAU.tanah(px, pz));
+                d += 4.0;
+            }
+            let mulai = PULAU.surya[(j * N + i) * 2 + sore] as f32 / 255.0;
+            if lega < -6.0 {
+                gelap += 1;
+                salah += i32::from(mulai < porsi - 0.02);
+            } else if lega > 32.0 {
+                // lebih lega daripada pohon dan gapura tertinggi: pasti terang
+                terang += 1;
+                salah += i32::from(mulai > porsi + 0.08);
+            }
+        }
     }
+    println!("gelap {gelap}, terang {terang}, salah {salah}");
+    assert!(gelap > 150 && terang > 150);
+    assert!(salah * 100 <= gelap + terang, "{salah} dari {}", gelap + terang);
 }
