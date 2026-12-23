@@ -9,10 +9,10 @@ void main(){
   float jauh=smoothstep(30.0,190.0,d);
 
   // rincian permukaan; rumput dan batu memakai dua ukuran supaya ulangannya tidak terlihat
-  vec4 rg=mix(texture(uRinci,vec3(vW.xz/4.6,RUMPUT)),texture(uRinci,vec3(vW.zx/31.0,RUMPUT)),jauh*0.75);
+  vec4 rg=mix(texture(uRinci,vec3(vW.xz/5.4,RUMPUT)),texture(uRinci,vec3(vW.zx/37.0,HUTAN)),0.20+jauh*0.55);
   vec4 rt=texture(uRinci,vec3(vW.xz/5.2,TANAH));
   vec4 rh=texture(uRinci,vec3(vW.xz/mix(7.0,26.0,step(260.0,d)),HUTAN));
-  vec4 rs=texture(uRinci,vec3(vW.xz/9.0,SAWAH));
+  vec4 rs=mix(texture(uRinci,vec3(vW.xz/8.0,SAWAH)),texture(uRinci,vec3(vW.zx/31.0,HUTAN)),smoothstep(60.0,260.0,d)*0.6);
   float sisi=smoothstep(0.35,0.65,abs(n.x)/(abs(n.x)+abs(n.z)+0.001));
   // batu dibaca dari samping; ukuran dekat dan jauh berbaur supaya tidak berjajar
   vec2 sb=mix(vW.xy,vW.zy,step(0.5,sisi))+m2.rg*9.0; float sj=smoothstep(90.0,420.0,d);
@@ -26,20 +26,25 @@ void main(){
   q=max(q-t,0.0); qg=max(qg-t,0.0); float s=1.0/(q.x+q.y+q.z+q.w+qg); q*=s; qg*=s;
 
   // warna (linear)
-  vec3 rumput=mix(vec3(0.060,0.150,0.022),vec3(0.150,0.215,0.036),smoothstep(0.25,0.80,m.r));
-  rumput=mix(rumput,vec3(0.040,0.118,0.026),smoothstep(0.42,0.85,m2.g)*0.75);
-  rumput=mix(rumput,vec3(0.225,0.205,0.062),smoothstep(0.60,0.90,m.b*0.6+m2.r*0.4)*0.55);
+  vec3 rumput=mix(vec3(0.034,0.092,0.015),vec3(0.088,0.142,0.024),smoothstep(0.25,0.80,m.r));
+  rumput=mix(rumput,vec3(0.020,0.066,0.016),smoothstep(0.38,0.80,m2.g)*0.75);
+  rumput=mix(rumput,vec3(0.165,0.148,0.046),smoothstep(0.56,0.86,m.b*0.6+m2.r*0.4)*0.6);
+  // angin berjalan sebagai gelombang terang di padang
+  float angin=texture(uDerau,vW.xz/95.0-uKam.w*vec2(0.055,0.021)).r; rumput*=0.84+0.42*smoothstep(0.35,0.75,angin);
+  // bunga liar berkelompok
+  float kebun=smoothstep(0.58,0.72,m2.a)*(1.0-smoothstep(40.0,150.0,d)); vec4 bg=texture(uDerau,vW.xz/3.1);
+  rumput=mix(rumput,mix(vec3(0.75,0.62,0.12),vec3(0.80,0.70,0.72),step(0.5,m.g)),kebun*smoothstep(0.80,0.90,bg.b*0.55+rg.a*0.5)*0.9);
   float lapis=sin(vW.y*0.11+m2.r*4.0+m.g*7.0)*0.5+0.5;
   vec3 batu=mix(vec3(0.118,0.104,0.096),vec3(0.262,0.226,0.190),lapis*0.45+m2.g*0.55);
   batu=mix(batu,vec3(0.085,0.130,0.040),smoothstep(0.60,0.92,n.y)*smoothstep(0.35,0.7,m2.b)*0.8);
   vec3 tanah=mix(vec3(0.400,0.265,0.140),vec3(0.560,0.430,0.255),smoothstep(6.0,2.0,vW.y));
   tanah*=1.0-0.45*smoothstep(1.1,0.1,vW.y);
-  vec3 hutan=mix(vec3(0.040,0.095,0.020),vec3(0.105,0.150,0.035),m2.r);
+  vec3 hutan=mix(vec3(0.022,0.054,0.013),vec3(0.062,0.092,0.022),m2.r);
   // tiap undakan sawah punya umur padi sendiri: tergenang, muda, atau siap panen
-  float datar=smoothstep(0.90,0.985,n.y), undak=floor(vW.y/4.0+0.25);
+  float datar=smoothstep(0.955,0.992,n.y), undak=floor(vW.y/4.0+0.25);
   float umur=fract(sin(undak*12.989+floor(m.g*3.0)*4.7)*43758.5);
-  vec3 padi=umur<0.62 ? mix(vec3(0.085,0.225,0.026),vec3(0.175,0.300,0.040),umur*1.6) : vec3(0.400,0.300,0.062);
-  padi=mix(vec3(0.150,0.180,0.050),padi,datar);
+  vec3 padi=umur<0.80 ? mix(vec3(0.030,0.105,0.014),vec3(0.088,0.175,0.022),umur*1.25) : vec3(0.235,0.170,0.036);
+  padi=mix(vec3(0.030,0.048,0.014),padi,datar);
   float genang=b.a*datar*step(umur,0.30)*smoothstep(0.75,0.95,b.a);
 
   vec3 al=rumput*rg.r*1.55*qg+batu*rb.r*1.45*q.x+tanah*rt.r*1.25*q.y+hutan*rh.r*1.7*q.z+padi*rs.r*1.55*q.w;

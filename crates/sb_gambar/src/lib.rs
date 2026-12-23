@@ -7,12 +7,15 @@ mod gl;
 mod langit;
 mod laut;
 mod medan;
+mod model;
 mod pasca;
 mod pelukis;
+mod pohon;
+mod rumah;
 mod suasana;
 mod tekstur;
 
 pub use gl::{Gl, Hitung};
-pub use medan::pilih_petak;
+pub use model::{Jaring, Model};
 pub use pelukis::{Adegan, Mutu, Pelukis};
 pub use suasana::Suasana;

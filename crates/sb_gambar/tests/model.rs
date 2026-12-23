@@ -1,0 +1,53 @@
+use sb_gambar::Model;
+use std::path::Path;
+
+fn berkas(n: &str) -> Vec<u8> {
+    std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../model/jadi").join(n)).unwrap()
+}
+
+#[test]
+fn model_dari_blender_terbaca_dan_sesuai_anggaran() {
+    for (nama, dekat, jauh, kb) in [("pohon.sbm", 400, 100, 200), ("rumah.sbm", 1700, 420, 190)] {
+        let isi = berkas(nama);
+        assert!(isi.len() < kb * 1024, "{nama} {} KB", isi.len() / 1024);
+        for j in Model::baca(&isi).unwrap().jaring {
+            let batas = if j.nama.ends_with("_0") { dekat } else { jauh };
+            assert!(j.indeks.len() / 3 <= batas, "{} {} segitiga", j.nama, j.indeks.len() / 3);
+            assert!(j.kecil[1] > -3.0 && j.besar[1] * 65535.0 < 16.0, "{} tingginya janggal", j.nama);
+        }
+    }
+}
+
+#[test]
+fn ukuran_model_cocok_dengan_dunia() {
+    use sb_dunia::JenisRumah;
+    let m = Model::baca(&berkas("rumah.sbm")).unwrap();
+    for (j, nama) in JenisRumah::SEMUA.into_iter().zip(["joglo", "limasan", "lumbung", "pendopo", "gapura"]) {
+        let u = j.ukuran();
+        for k in 0..2 {
+            let q = m.cari(&format!("{nama}_{k}")).unwrap();
+            let atas = [0, 1, 2].map(|i| q.kecil[i] + q.besar[i] * 65535.0);
+            // halangan di dunia dihitung dari ukuran ini, jadi modelnya tidak boleh jauh berbeda
+            assert!((atas[0] - u[0]).abs() < 0.8, "{nama}_{k} lebar {} harusnya {}", atas[0], u[0]);
+            assert!((atas[1] - u[2]).abs() < 0.8, "{nama}_{k} tinggi {} harusnya {}", atas[1], u[2]);
+        }
+    }
+}
+
+#[test]
+fn berkas_rusak_ditolak_dengan_pesan() {
+    let isi = berkas("pohon.sbm");
+    for n in [0, 3, 8, 30, 70, 500, isi.len() - 1] {
+        assert!(Model::baca(&isi[..n]).is_err(), "terpotong di {n}");
+    }
+    let mut r = sb_kontrak::Acak::baru(1);
+    for _ in 0..400 {
+        let mut b = isi.clone();
+        for _ in 0..4 {
+            let k = (r.f() * 900.0) as usize;
+            b[k] = (r.f() * 255.0) as u8;
+        }
+        let _ = Model::baca(&b); // boleh galat, tidak boleh panik
+    }
+    assert!(Model::baca(b"<!doctype html>").unwrap_err().contains("bukan"));
+}

@@ -97,13 +97,13 @@ fn panggang(gl: &Gl, derau: glow::Texture) -> Result<Sasaran, String> {
         for k in 0..KOLOM * BARIS {
             let menara = r.antara(0.35, 1.0);
             let puncak = r.antara(-0.35, 0.35);
-            let mut bola: Vec<[f32; 8]> = (0..86)
+            let mut bola: Vec<[f32; 8]> = (0..190)
                 .map(|_| {
                     // x -1..1, dasar rata, puncak menggunung di sekitar `puncak`
                     let x = (r.f() + r.f() + r.f()) / 1.5 - 1.0;
                     let atap = (1.0 - ((x - puncak) / 0.95).powi(2)).max(0.0).powf(0.8) * menara + 0.12;
                     let y = r.f().powf(0.75) * atap;
-                    let jari = campur(0.20, 0.075, y / 1.1) * r.antara(0.75, 1.3) * (1.0 - x.abs() * 0.45);
+                    let jari = campur(0.21, 0.09, y / 1.1) * r.antara(0.45, 1.35) * (1.0 - x.abs() * 0.5);
                     [x * 0.80, y * 0.72 - 0.36, r.f() + y * 0.35, jari, r.f(), r.f(), y / 1.12, 0.0]
                 })
                 .collect();

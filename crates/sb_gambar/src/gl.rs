@@ -128,6 +128,9 @@ impl Program {
     pub fn f1(&self, gl: &Gl, nama: &str, v: f32) {
         unsafe { gl.uniform_1_f32(self.lok.get(nama), v) }
     }
+    pub fn f4s(&self, gl: &Gl, nama: &str, v: &[[f32; 4]]) {
+        unsafe { gl.uniform_4_f32_slice(self.lok.get(nama), bytemuck::cast_slice(v)) }
+    }
     pub fn f4(&self, gl: &Gl, nama: &str, v: [f32; 4]) {
         unsafe { gl.uniform_4_f32_slice(self.lok.get(nama), &v) }
     }

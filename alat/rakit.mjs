@@ -35,8 +35,12 @@ const sidik = b => createHash('sha256').update(b).digest('hex').slice(0, 10);
 const tulis = (nama, eks, isi) => { const f = `${nama}-${sidik(isi)}.${eks}`; writeFileSync(join(aset, f), isi); return f; };
 
 const fWasm = tulis('sb', 'wasm', wasm);
-const js = readFileSync(join(kerja, 'sb.js'), 'utf8').replaceAll('sb_bg.wasm', fWasm) + '\nawait __wbg_init();\n';
-const fJs = tulis('sb', 'js', Buffer.from(js));
+const fSb = tulis('sb', 'js', Buffer.from(readFileSync(join(kerja, 'sb.js'), 'utf8').replaceAll('sb_bg.wasm', fWasm)));
+// daftar model: nama asli -> [alamat, ukuran], supaya kemajuan muat dihitung dari ukuran sebenarnya
+const jadi = join(akar, 'model/jadi'), daftar = {};
+for (const f of readdirSync(jadi)) { const i = f.lastIndexOf('.'), isi = readFileSync(join(jadi, f)); daftar[f] = [tulis(f.slice(0, i), f.slice(i + 1), isi), isi.length]; }
+const js = readFileSync(join(akar, 'web/mulai.js'), 'utf8').replace('./sb.js', './' + fSb).replace('/*ASET*/{}', JSON.stringify(daftar)).replace('/*WASM*/[]', JSON.stringify([fWasm, wasm.length]));
+const fJs = tulis('mulai', 'js', Buffer.from(js));
 
 let css = readFileSync(join(akar, 'web/gaya.css'), 'utf8');
 for (const [paket, berkas] of [
@@ -48,13 +52,13 @@ for (const [paket, berkas] of [
   css = css.replaceAll(berkas, tulis(berkas.replace('.woff2', ''), 'woff2', readFileSync(join(alat, 'node_modules/@fontsource', paket, 'files', berkas))));
 }
 const fCss = tulis('gaya', 'css', Buffer.from(css));
-const html = readFileSync(join(akar, 'web/index.html'), 'utf8').replaceAll('aset/gaya.css', `aset/${fCss}`).replaceAll('aset/sb.js', `aset/${fJs}`).replaceAll('aset/sb.wasm', `aset/${fWasm}`);
+const html = readFileSync(join(akar, 'web/index.html'), 'utf8').replaceAll('aset/gaya.css', `aset/${fCss}`).replaceAll('aset/mulai.js', `aset/${fJs}`).replaceAll('aset/sb.wasm', `aset/${fWasm}`);
 writeFileSync(join(dist, 'index.html'), html);
 for (const n of ['manifest.webmanifest', 'ikon.svg', 'LISENSI-HURUF.txt']) if (existsSync(join(akar, 'web', n))) cpSync(join(akar, 'web', n), join(dist, n));
 
 let mentah = 0, kecil = 0;
 for (const f of [join(dist, 'index.html'), ...readdirSync(aset).map(f => join(aset, f))]) {
-  const b = readFileSync(f), c = f.endsWith('.woff2') ? b.length : br(b);
+  const b = readFileSync(f), c = /woff2|webp/.test(f) ? b.length : br(b);
   mentah += b.length; kecil += c;
   console.log(kb(b.length), kb(c), 'br ', f.slice(dist.length + 1));
 }

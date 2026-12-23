@@ -9,7 +9,8 @@ thread_local! {
     static MAIN: RefCell<Option<Permainan>> = const { RefCell::new(None) };
 }
 
-#[wasm_bindgen(start)]
+/// Dipanggil `web/mulai.js` setelah modul termuat.
+#[wasm_bindgen]
 pub fn mulai() -> Result<(), JsValue> {
     let p = Permainan::baru()?;
     MAIN.with(|m| *m.borrow_mut() = Some(p));
@@ -27,6 +28,20 @@ fn putar() {
     if let Some(w) = web_sys::window() {
         let _ = w.request_animation_frame(f.unchecked_ref());
     }
+}
+
+fn dengan<T>(f: impl FnOnce(&mut Permainan) -> Result<T, String>) -> Result<T, JsValue> {
+    MAIN.with(|m| m.borrow_mut().as_mut().ok_or_else(|| "belum siap".to_string()).and_then(f)).map_err(Into::into)
+}
+
+#[wasm_bindgen]
+pub fn pasang_model(nama: &str, isi: &[u8]) -> Result<(), JsValue> {
+    dengan(|p| p.pasang_model(nama, isi))
+}
+
+#[wasm_bindgen]
+pub fn pasang_daun(gambar: &web_sys::ImageBitmap) -> Result<(), JsValue> {
+    dengan(|p| p.pasang_daun(gambar))
 }
 
 /// Mengukur satu adegan dengan menunggu GPU selesai di tiap bingkai. Jawabannya JSON.

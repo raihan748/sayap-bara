@@ -4,7 +4,10 @@ use crate::gl::*;
 use crate::langit::Langit;
 use crate::laut::Laut;
 use crate::medan::{MedanGpu, bidang};
+use crate::model::Model;
 use crate::pasca::{Akhir, Pasca};
+use crate::pohon::Hutan;
+use crate::rumah::Desa;
 use crate::suasana::Suasana;
 use crate::tekstur;
 use bytemuck::Zeroable;
@@ -50,7 +53,7 @@ pub struct Pelukis {
     gl: Gl,
     pub mutu: Mutu,
     pub hitung: Hitung,
-    /// Bagian yang dilewati, untuk mengukur biaya masing-masing: 1 medan, 2 laut, 4 langit, 8 awan, 16 MSAA, 32 bloom.
+    /// Bagian yang dilewati, untuk mengukur biaya masing-masing: 1 medan, 2 laut, 4 langit, 8 awan, 16 MSAA, 32 bloom, 64 pohon, 128 rumah.
     pub lewati: u32,
     layar: (i32, i32),
     skala: f32,
@@ -62,6 +65,8 @@ pub struct Pelukis {
     langit: Langit,
     laut: Laut,
     awan: Awan,
+    hutan: Hutan,
+    desa: Desa,
     pasca: Pasca,
     laju: f32,
 }
@@ -87,6 +92,8 @@ impl Pelukis {
             langit: Langit::baru(&gl)?,
             laut: Laut::baru(&gl)?,
             awan: Awan::baru(&gl, derau)?,
+            hutan: Hutan::baru(&gl)?,
+            desa: Desa::baru(&gl)?,
             pasca: Pasca::baru(&gl)?,
             gl,
             mutu,
@@ -103,7 +110,24 @@ impl Pelukis {
     }
 
     pub fn siapkan_pulau(&mut self, p: &Pulau) -> Result<(), String> {
+        self.hutan.tanam(&p.pohon);
+        self.desa.bangun(&p.rumah);
         self.medan.siapkan(&self.gl, p)
+    }
+
+    /// Terima berkas model `pohon` atau `rumah`.
+    pub fn pasang_model(&mut self, nama: &str, isi: &[u8]) -> Result<(), String> {
+        let m = Model::baca(isi).map_err(|e| format!("{nama}: {e}"))?;
+        match nama {
+            "pohon" => self.hutan.pasang(&self.gl, &m),
+            "rumah" => self.desa.pasang(&self.gl, &m),
+            _ => Err(format!("model {nama} tidak dikenal")),
+        }
+    }
+
+    /// Terima gambar daun. `unggah` mengisi tekstur yang sedang terikat.
+    pub fn pasang_daun(&mut self, unggah: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+        self.hutan.pasang_daun(&self.gl, unggah)
     }
 
     /// Ukuran layar dalam piksel, dan porsi yang benar-benar digambar (0,5..1).
@@ -157,10 +181,25 @@ impl Pelukis {
             gl.active_texture(glow::TEXTURE0 + RINCI);
             gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(self.rinci));
         }
-        self.pasca.buka(gl);
         let ada = |b: u32| self.lewati & b == 0;
+        if self.hutan.perlu_panggang() {
+            self.hutan.panggang(gl, self.ubo);
+            unsafe { gl.buffer_sub_data_u8_slice(glow::UNIFORM_BUFFER, 0, bytemuck::bytes_of(&b)) };
+        }
+        self.pasca.buka(gl);
+        let contoh = self.mutu != Mutu::Rendah && ada(16);
+        if ada(128) {
+            self.desa.gambar(gl, a.kam, &bidang, self.mutu, &self.hitung);
+        }
+        if ada(64) {
+            self.hutan.pilih(a.kam, &bidang, self.mutu);
+            self.hutan.gambar_dekat(gl, contoh, &self.hitung);
+        }
         if ada(1) {
             self.medan.gambar(gl, a.kam, &bidang, &self.hitung);
+        }
+        if ada(64) {
+            self.hutan.gambar_jauh(gl, contoh, &self.hitung);
         }
         let jejak = a.naga.map_or([0.0; 4], |n| [n.pos.x, n.pos.z, 0.0, a.sapu]);
         if ada(2) {

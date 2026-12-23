@@ -15,6 +15,7 @@ enum Tahap {
 pub struct Permainan {
     kanvas: web_sys::HtmlCanvasElement,
     gl: Gl,
+    konteks: web_sys::WebGl2RenderingContext,
     pelukis: Pelukis,
     tahap: Tahap,
     naga: Penerbang,
@@ -39,11 +40,12 @@ impl Permainan {
         }
         js_sys::Reflect::set(&pilihan, &"powerPreference".into(), &"high-performance".into())?;
         let konteks: web_sys::WebGl2RenderingContext = kanvas.get_context_with_context_options("webgl2", &pilihan)?.ok_or("WebGL2 tidak ada")?.dyn_into()?;
-        let gl: Gl = Rc::new(glow::Context::from_webgl2_context(konteks));
+        let gl: Gl = Rc::new(glow::Context::from_webgl2_context(konteks.clone()));
         let pelukis = Pelukis::baru(gl.clone(), Mutu::Sedang)?;
         Ok(Self {
             kanvas,
             gl,
+            konteks,
             pelukis,
             tahap: Tahap::Bangun(Box::new(Pembangun::baru(7341))),
             naga: Penerbang::baru(SifatNaga::BARA),
@@ -52,6 +54,17 @@ impl Permainan {
             waktu: 0.0,
             lalu: 0.0,
             diam: false,
+        })
+    }
+
+    pub fn pasang_model(&mut self, nama: &str, isi: &[u8]) -> Result<(), String> {
+        self.pelukis.pasang_model(nama, isi)
+    }
+
+    pub fn pasang_daun(&mut self, gambar: &web_sys::ImageBitmap) -> Result<(), String> {
+        let k = &self.konteks;
+        self.pelukis.pasang_daun(|| {
+            k.tex_image_2d_with_u32_and_u32_and_image_bitmap(glow::TEXTURE_2D, 0, glow::RGBA8 as i32, glow::RGBA, glow::UNSIGNED_BYTE, gambar).map_err(|_| "gambar daun ditolak GPU".into())
         })
     }
 
@@ -135,6 +148,13 @@ impl Permainan {
         self.jam = jam;
         self.pindah(adegan);
         self.langkah(1.0 / 60.0);
+        // "@x,y,z,x,y,z": kamera bebas di titik pertama, menatap titik kedua
+        if let Some(a) = adegan.strip_prefix('@') {
+            let v: Vec<f32> = a.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+            if let [a, b, c, d, e, f] = v[..] {
+                self.kamera.pasang(Vec3::new(a, b, c), Vec3::new(d, e, f), 0.95);
+            }
+        }
         self.lukis(self.kanvas.width(), self.kanvas.height(), 1.0 / 60.0)
     }
 

@@ -4,13 +4,16 @@ use sb_kontrak::hitung::{campur, halus};
 use std::f32::consts::TAU;
 
 /// Lapisan rincian: R terang, GB kemiringan, A tinggi. Warnanya diberi oleh shader.
-pub const LAPIS: usize = 6;
+pub const LAPIS: usize = 8;
 pub const RUMPUT: usize = 0;
 pub const BATU: usize = 1;
 pub const TANAH: usize = 2;
 pub const HUTAN: usize = 3;
 pub const SAWAH: usize = 4;
+/// Sisik naga dan genteng.
 pub const SISIK: usize = 5;
+pub const KAYU: usize = 6;
+pub const JERAMI: usize = 7;
 
 const N: usize = 256;
 
@@ -104,15 +107,34 @@ fn rangkai(t: &[f32], kuat: f32, terang: impl Fn(f32) -> f32) -> Vec<u8> {
     d
 }
 
+/// Rumput: ribuan helai kecil yang ditumpuk, bukan titik-titik yang berjajar.
+fn helai() -> Vec<f32> {
+    let mut t = vec![0.0f32; N * N];
+    let mut r = sb_kontrak::Acak::baru(61);
+    for k in 0..5200 {
+        let (mut x, mut y) = (r.f() * N as f32, r.f() * N as f32);
+        let a = r.antara(-1.1, 1.1) + if r.f() < 0.25 { 1.6 } else { 0.0 };
+        let (panjang, dasar) = (r.antara(9.0, 24.0), 0.10 + 0.42 * k as f32 / 5200.0 + 0.2 * r.f());
+        let n = panjang as usize;
+        for i in 0..n {
+            let q = i as f32 / n as f32;
+            let lengkung = a + q * 0.7 * (a * 3.0).sin();
+            x += lengkung.sin();
+            y += lengkung.cos();
+            let h = dasar + 0.32 * q;
+            for (dx, turun) in [(0, 0.0), (1, 0.10)] {
+                let p = &mut t[(y as i32).rem_euclid(N as i32) as usize * N + (x as i32 + dx).rem_euclid(N as i32) as usize];
+                *p = p.max(h - turun);
+            }
+        }
+    }
+    t
+}
+
 pub fn rinci() -> Vec<u8> {
     let peta = |f: &dyn Fn(f32, f32) -> f32| -> Vec<f32> { (0..N * N).map(|k| f((k % N) as f32 / N as f32, (k / N) as f32 / N as f32)).collect() };
     let mut d = Vec::with_capacity(N * N * 4 * LAPIS);
-    // rumput: rumpun kecil di atas gumpalan besar
-    let t = peta(&|u, v| {
-        let rumpun = 1.0 - sel(u, v, 22, 3).0;
-        0.30 * lapis(u, v, 6, 3, 2) + 0.38 * rumpun.max(0.0) + 0.34 * lapis(u, v, 48, 2, 5)
-    });
-    d.extend(rangkai(&t, 5.0, |h| 0.28 + h * 0.95));
+    d.extend(rangkai(&helai(), 2.6, |h| 0.20 + h * 1.0));
     // batu: retakan bersudut di atas lapisan
     let t = peta(&|u, v| {
         let w = lapis(u, v, 4, 3, 41) * 0.16;
@@ -134,13 +156,14 @@ pub fn rinci() -> Vec<u8> {
         0.45 * (1.0 - a).max(0.0) * (0.5 + na * 0.5) + 0.3 * (1.0 - b).max(0.0) + 0.25 * lapis(u, v, 24, 3, 23)
     });
     d.extend(rangkai(&t, 6.0, |h| 0.18 + h * 1.2));
-    // sawah: barisan rumpun padi
+    // sawah: helai padi yang tumbuh dalam barisan
+    let h = helai();
     let t = peta(&|u, v| {
-        let (x, y) = (u * 20.0 + (sambung(u, v, 10, 51) - 0.5) * 0.35, v * 20.0 + (sambung(u, v, 10, 52) - 0.5) * 0.35);
-        let (fx, fy) = (x - x.floor() - 0.5, y - y.floor() - 0.5);
-        halus(0.52, 0.05, fx.hypot(fy)) * (0.75 + 0.25 * sambung(u, v, 20, 53)) + 0.15 * lapis(u, v, 32, 2, 54)
+        let k = (v * N as f32) as usize * N + (u * N as f32) as usize;
+        let baris = 0.5 + 0.5 * ((u * 14.0 + (sambung(u, v, 9, 51) - 0.5) * 0.7) * TAU).cos();
+        h[k] * (0.55 + 0.45 * baris) + 0.12 * lapis(u, v, 16, 2, 54)
     });
-    d.extend(rangkai(&t, 5.0, |h| 0.25 + h * 0.9));
+    d.extend(rangkai(&t, 2.4, |h| 0.30 + h * 0.95));
     // sisik bertumpuk seperti genteng, untuk kulit naga dan atap
     let t = peta(&|u, v| {
         let n = 8.0;
@@ -159,6 +182,22 @@ pub fn rinci() -> Vec<u8> {
         atas
     });
     d.extend(rangkai(&t, 3.4, |h| 0.45 + h * 0.8));
+    // papan kayu tegak dengan serat memanjang
+    let t = peta(&|u, v| {
+        let x = u * 5.0;
+        let papan = x.floor();
+        let tepi = halus(0.0, 0.07, (x - papan).min(1.0 - (x - papan)));
+        let serat = sambung(u + 0.004 * (v * TAU * 2.0 + papan).sin(), v, 64, 61) * 0.6 + sambung(u, v, 8, 62) * 0.4;
+        tepi * (0.55 + 0.25 * hash2(papan as i32 % 5, 63) + 0.2 * serat)
+    });
+    d.extend(rangkai(&t, 4.0, |h| 0.30 + h * 0.95));
+    // jerami dan ijuk: helaian rebah yang bertumpuk
+    let t = peta(&|u, v| {
+        let baris = (v * 6.0 + sambung(u, v, 16, 71) * 0.35).fract();
+        let helai = lapis(u * 3.0, v * 0.5, 32, 2, 72);
+        0.45 * baris + 0.55 * helai
+    });
+    d.extend(rangkai(&t, 4.5, |h| 0.35 + h * 0.95));
     d
 }
 
