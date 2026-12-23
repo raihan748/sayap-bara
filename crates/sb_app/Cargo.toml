@@ -12,8 +12,11 @@ glam.workspace = true
 glow.workspace = true
 sb_dunia.workspace = true
 sb_gambar.workspace = true
+sb_isi.workspace = true
 sb_kontrak.workspace = true
 sb_sim.workspace = true
+sb_suara.workspace = true
+sb_ui.workspace = true
 js-sys = "0.3"
 wasm-bindgen = "=0.2.130"
-web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "WebGl2RenderingContext", "Performance", "Location", "CssStyleDeclaration", "DomTokenList", "console", "ImageBitmap", "Node", "NodeList", "Event", "EventTarget", "KeyboardEvent", "MouseEvent", "PointerEvent", "DomRect", "MediaQueryList", "HtmlButtonElement", "Navigator", "Gamepad", "GamepadButton", "UrlSearchParams", "CustomEvent", "CustomEventInit"] }
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "WebGl2RenderingContext", "Performance", "Location", "CssStyleDeclaration", "DomTokenList", "console", "ImageBitmap", "Node", "NodeList", "Event", "EventTarget", "KeyboardEvent", "MouseEvent", "PointerEvent", "DomRect", "MediaQueryList", "HtmlButtonElement", "Navigator", "Gamepad", "GamepadButton", "UrlSearchParams", "CustomEvent", "CustomEventInit", "Storage"] }

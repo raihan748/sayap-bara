@@ -4,3 +4,4 @@ __pycache__/
 /alat/node_modules/
 /.vercel/
 *.log
+.claude/worktrees/

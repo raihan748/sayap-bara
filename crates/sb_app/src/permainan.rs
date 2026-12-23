@@ -1,17 +1,22 @@
 use crate::dengar;
 use crate::irama::{Irama, Saran};
 use crate::kendali::{Aksi, Kendali};
+use crate::laga::{Laga, Lingkup, MasukanLaga, Minta};
 use crate::papan::{self, Layar, Papan};
 use crate::pemandu::{Pemandu, Tanda};
 use crate::pembuka::{Bidikan, Pembuka};
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use glow::HasContext;
 use sb_dunia::{Kemajuan, Pembangun, Pulau};
 use sb_gambar::{Adegan, Gl, Mutu, Pelita, Pelukis};
 use sb_kontrak::hitung::{campur, halus, redam};
 use sb_kontrak::matahari::arah_matahari;
-use sb_kontrak::{AlasanDarat, KeadaanNaga, Kejadian, Masukan, NagaTampil, SifatNaga};
-use sb_sim::{Kamera, Keadaan, Penerbang};
+use sb_kontrak::isi::JenisTitik;
+use sb_kontrak::ui::{AksiUi, HasilUi, LayarUi};
+use sb_kontrak::{AlasanDarat, KeadaanMusik, KeadaanNaga, Kejadian, Masukan, Medan, Simpanan};
+use sb_sim::{Cerita, Kamera, Keadaan, Penerbang};
+use sb_suara::Suara;
+use sb_ui::Ui;
 use std::rc::Rc;
 use wasm_bindgen::{JsCast, JsValue};
 
@@ -61,10 +66,54 @@ pub struct Permainan {
     waktu: f32,
     lalu: f64,
     diam: bool,
+    laga: Laga,
+    suara: Suara,
+    ui: Ui,
+    menu: LayarUi,
+    /// Menunggu percakapan selesai sebelum ditampilkan.
+    hasil: Option<HasilUi>,
+    /// Pemain sudah memegang kendali; layar muat berikutnya kembali ke permainan, bukan ke judul.
+    sudah_main: bool,
+    /// Pulau selesai dibangun, cerita belum diberi tahu.
+    baru_tiba: bool,
+    sisa_simpan: f32,
+    /// Tubuh naga yang sudah diminta ke halaman.
+    diminta: Vec<&'static str>,
+    vp: glam::Mat4,
 }
 
-fn tampil(keadaan: KeadaanNaga) -> NagaTampil {
-    NagaTampil { id: 0, keadaan, skala: 1.0, tahap: 0, corak: 0, hantu: 0.0, gelap: 0.0 }
+const KUNCI: &str = "sayap-bara";
+/// Simpan otomatis tiap sekian detik.
+const JEDA_SIMPAN: f32 = 15.0;
+
+fn gudang() -> Option<web_sys::Storage> {
+    web_sys::window()?.local_storage().ok()?
+}
+
+/// Simpanan yang tidak terbaca disisihkan, bukan ditimpa, supaya masih bisa diselamatkan.
+fn buka_simpanan() -> Simpanan {
+    let Some(teks) = gudang().and_then(|g| g.get_item(KUNCI).ok()?) else { return Simpanan::default() };
+    Cerita::muat(&teks).unwrap_or_else(|_| {
+        if let Some(g) = gudang() {
+            let _ = g.set_item("sayap-bara-rusak", &teks);
+        }
+        Simpanan::default()
+    })
+}
+
+/// Detik sejak 1970 dan nomor hari menurut jam setempat.
+fn jam_dinding() -> (f64, u32) {
+    let ms = js_sys::Date::now();
+    let geser = js_sys::Date::new_0().get_timezone_offset() * 60_000.0;
+    (ms / 1000.0, ((ms - geser) / 86_400_000.0).max(0.0) as u32)
+}
+
+fn kirim_peristiwa(nama: &str, rinci: &str) {
+    let isi = web_sys::CustomEventInit::new();
+    isi.set_detail(&rinci.into());
+    if let (Some(w), Ok(p)) = (web_sys::window(), web_sys::CustomEvent::new_with_event_init_dict(nama, &isi)) {
+        let _ = w.dispatch_event(&p);
+    }
 }
 
 fn detik() -> f64 {
@@ -88,13 +137,16 @@ impl Permainan {
         let gl: Gl = Rc::new(glow::Context::from_webgl2_context(konteks.clone()));
         let pelukis = Pelukis::baru(gl.clone(), Mutu::dari(mutu.unwrap_or(2)))?;
         dengar::pasang(&w, &kanvas)?;
-        Ok(Self {
+        // tombol di papan tempur harus sudah ada sebelum `Papan` mencarinya
+        let ui = Ui::baru(&d)?;
+        let laga = Laga::baru(buka_simpanan());
+        let mut jadi = Self {
             kanvas,
             gl,
             konteks,
             pelukis,
             tahap: Tahap::Bangun(Box::new(Pembangun::baru(7341))),
-            naga: Penerbang::baru(SifatNaga::BARA),
+            naga: Penerbang::baru(sb_isi::naga(0).sifat),
             kamera: Kamera::default(),
             jam: jam.unwrap_or(0.33).rem_euclid(1.0),
             daya: 0.0,
@@ -114,7 +166,136 @@ impl Permainan {
             waktu: 0.0,
             lalu: 0.0,
             diam: false,
-        })
+            laga,
+            suara: Suara::default(),
+            ui,
+            menu: LayarUi::Tidak,
+            hasil: None,
+            sudah_main: false,
+            baru_tiba: false,
+            sisa_simpan: JEDA_SIMPAN,
+            diminta: vec!["bara"],
+            vp: glam::Mat4::IDENTITY,
+        };
+        jadi.terapkan_setelan();
+        Ok(jadi)
+    }
+
+    fn terapkan_setelan(&mut self) {
+        let s = self.laga.simpan().setelan;
+        self.suara.keras(s.musik, s.bunyi);
+        self.kamera.guncangan = if s.kurangi_guncang { 0.0 } else { 1.0 };
+        if !self.mutu_tetap && s.mutu > 0 {
+            self.pelukis.mutu = Mutu::dari(s.mutu as u32);
+        }
+        self.papan.setelan(&s);
+    }
+
+    pub fn simpan(&mut self) {
+        self.sisa_simpan = JEDA_SIMPAN;
+        if self.sudah_main && let Some(g) = gudang() {
+            let _ = g.set_item(KUNCI, &self.laga.cerita.tulis());
+        }
+    }
+
+    fn nomor_pulau(&self) -> u8 {
+        if let Tahap::Main(p) = &self.tahap { p.nomor } else { 0 }
+    }
+
+    fn pindah_pulau(&mut self, n: u8) {
+        self.simpan();
+        self.menu = LayarUi::Tidak;
+        self.tahap = Tahap::Bangun(Box::new(Pembangun::untuk(n)));
+        self.alih = None;
+        self.papan.bangun(0.0);
+        self.papan.kabar(&format!("Terbang menuju {}", sb_isi::pulau(n).nama));
+        self.ganti_layar(Layar::Muat);
+    }
+
+    /// Jalankan sesuatu pada `laga` dengan keadaan dunia sekarang.
+    fn dengan_laga(&mut self, f: impl FnOnce(&mut Laga, &Lingkup)) {
+        let Tahap::Main(p) = &self.tahap else { return };
+        let (detik_dinding, hari) = jam_dinding();
+        let h = self.kamera.lihat().inverse();
+        f(&mut self.laga, &Lingkup { naga: &self.naga, bidik: -h.z_axis.truncate(), medan: &**p, pulau: p.nomor, detik_dinding, hari });
+    }
+
+    fn turuti(&mut self) {
+        for m in self.laga.minta() {
+            match m {
+                Minta::PindahPulau(n) => return self.pindah_pulau(n),
+                Minta::Letakkan { pos, hadap } => {
+                    self.naga.taruh(pos, hadap);
+                    self.kamera.lompat(hadap);
+                }
+                Minta::GantiSifat => {
+                    self.naga.ganti_sifat(sb_isi::naga(self.laga.id()).sifat);
+                    // potret formasi bisa bertambah: baca ulang letak tombol
+                    self.ukuran_css = (0, 0);
+                }
+                Minta::Warta(t) => self.papan.warta(&t),
+                Minta::Hasil(h) => self.hasil = Some(h),
+                Minta::AturJam(j) => self.jam = j.rem_euclid(1.0),
+                Minta::Simpan => self.simpan(),
+            }
+        }
+        // halaman mengunduh tubuh naga baru saat pertama kali diperlukan
+        let perlu = self.laga.simpan().formasi.iter().flatten().copied().chain(self.laga.keluar.naga.iter().map(|n| n.id));
+        for n in perlu.map(|id| sb_isi::naga(id).tubuh.model()).collect::<Vec<_>>() {
+            if !self.diminta.contains(&n) {
+                self.diminta.push(n);
+                kirim_peristiwa("sb-model", n);
+            }
+        }
+    }
+
+    fn buka_menu(&mut self, l: LayarUi) {
+        self.menu = l;
+        dengar::dengan(Kendali::bersihkan);
+        self.segarkan_menu();
+    }
+
+    fn segarkan_menu(&mut self) {
+        let misi = self.laga.cerita.misi_jalan();
+        self.ui.tampilkan(&self.menu, self.laga.simpan(), misi, jam_dinding().0);
+    }
+
+    fn turuti_menu(&mut self) {
+        let semua = self.ui.ambil();
+        if semua.is_empty() {
+            return;
+        }
+        for a in semua {
+            match a {
+                AksiUi::Buka(l) => self.menu = l,
+                AksiUi::Tutup => self.menu = LayarUi::Tidak,
+                AksiUi::Ekspor => kirim_peristiwa("sb-ekspor", &self.laga.cerita.tulis()),
+                AksiUi::Impor(t) => match Cerita::muat(&t) {
+                    Ok(s) => return self.mulai_ulang(s),
+                    Err(_) => self.papan.warta("Simpanan itu tidak terbaca. Salin ulang seluruh teksnya."),
+                },
+                AksiUi::Hapus => return self.mulai_ulang(Simpanan::default()),
+                a => {
+                    if let AksiUi::Atur(s) = a {
+                        self.laga.cerita.simpan.setelan = s;
+                        self.terapkan_setelan();
+                    }
+                    self.dengan_laga(|g, l| g.aksi(&a, l));
+                    self.turuti();
+                }
+            }
+        }
+        dengar::dengan(Kendali::bersihkan);
+        self.segarkan_menu();
+        self.simpan();
+    }
+
+    fn mulai_ulang(&mut self, s: Simpanan) {
+        let n = s.pulau;
+        self.laga = Laga::baru(s);
+        self.terapkan_setelan();
+        self.pindah_pulau(n);
+        self.segarkan_menu();
     }
 
     pub fn pasang_model(&mut self, nama: &str, isi: &[u8]) -> Result<(), String> {
@@ -142,6 +323,7 @@ impl Permainan {
                 self.tahap = Tahap::Main(Box::new(p));
                 self.papan.bangun(1.0);
                 self.pindah("desa");
+                self.baru_tiba = true;
                 return Ok(true);
             }
             if detik() - t > 25.0 {
@@ -156,7 +338,15 @@ impl Permainan {
         let (pos, hadap) = match adegan {
             "sungai" => (Vec3::new(330.0, 14.0, 200.0), 3.1),
             "puncak" => (Vec3::new(330.0, 520.0, -420.0), -2.3),
-            _ => (Vec3::new(95.0, 78.0, 850.0), std::f32::consts::PI),
+            _ => match &self.tahap {
+                Tahap::Main(p) if p.nomor > 0 => {
+                    let d = p.cari(JenisTitik::Desa, 0).map_or(Vec3::ZERO, |t| t.pos);
+                    let luar = Vec3::new(d.x, 0.0, d.z).normalize_or(Vec3::Z);
+                    let pos = d + luar * 260.0;
+                    (Vec3::new(pos.x, p.lantai(pos.x, pos.z, 900.0).tinggi.max(d.y) + 85.0, pos.z), (-luar.x).atan2(-luar.z))
+                }
+                _ => (Vec3::new(95.0, 78.0, 850.0), std::f32::consts::PI),
+            },
         };
         self.naga.taruh(pos, hadap);
         self.kamera.lompat(hadap);
@@ -172,10 +362,13 @@ impl Permainan {
                 return Ok(());
             }
             if self.layar == Layar::Muat {
+                if self.lengkap && matches!(self.tahap, Tahap::Bangun(_)) {
+                    self.susun()?;
+                }
                 if !self.lengkap || !matches!(self.tahap, Tahap::Main(_)) {
                     return Ok(());
                 }
-                self.ganti_layar(Layar::Judul);
+                self.ganti_layar(if self.sudah_main { Layar::Terbang } else { Layar::Judul });
             }
             let css = (self.kanvas.client_width(), self.kanvas.client_height());
             if css != self.ukuran_css {
@@ -188,15 +381,16 @@ impl Permainan {
             }
             let (w, h) = self.piksel(css);
             self.main_kan(dt);
-            self.lukis(w, h, if self.layar == Layar::Jeda { 0.0 } else { dt })
+            self.bunyikan(dt);
+            if self.layar == Layar::Muat {
+                return Ok(());
+            }
+            let henti = self.layar == Layar::Jeda || self.menu != LayarUi::Tidak;
+            self.lukis(w, h, if henti { 0.0 } else { dt * self.laga.laju_waktu() })
         })();
         if let Err(e) = hasil {
             // halaman yang memberi tahu pemain, lihat web/mulai.js
-            let rinci = web_sys::CustomEventInit::new();
-            rinci.set_detail(&e.as_str().into());
-            if let (Some(w), Ok(p)) = (web_sys::window(), web_sys::CustomEvent::new_with_event_init_dict("sb-gagal", &rinci)) {
-                let _ = w.dispatch_event(&p);
-            }
+            kirim_peristiwa("sb-gagal", &e);
             return false;
         }
         true
@@ -220,10 +414,14 @@ impl Permainan {
         self.naga.langkah(dt, i, &**p, &mut self.kejadian);
         self.kamera.langkah(dt, &self.naga, i, &**p, self.pelukis.aspek());
         // batik ikut membara saat melaju kencang
-        self.daya = self.daya_uji.unwrap_or_else(|| redam(self.daya, halus(62.0, 118.0, self.naga.laju), 1.6, dt));
+        let meter = self.laga.tempur.meter(self.laga.tempur.aktif());
+        let mau = if self.laga.sedang_ulti() { 1.0 } else { halus(62.0, 118.0, self.naga.laju).max(meter * meter * 0.7) };
+        self.daya = self.daya_uji.unwrap_or_else(|| redam(self.daya, mau, 1.6, dt));
     }
 
     pub fn terbang(&mut self) {
+        // dipanggil dari dalam ketukan pemain, satu-satunya saat browser mengizinkan suara dinyalakan
+        let _ = self.suara.hidupkan();
         if self.layar == Layar::Judul {
             match self.adegan.clone() {
                 Some(a) => self.pindah(&a),
@@ -237,6 +435,7 @@ impl Permainan {
         }
         if matches!(self.layar, Layar::Judul | Layar::Jeda) {
             dengar::dengan(Kendali::bersihkan);
+            self.sudah_main = true;
             self.ganti_layar(Layar::Terbang);
         }
     }
@@ -285,7 +484,11 @@ impl Permainan {
         let aksi = dengar::dengan(Kendali::aksi);
         if aksi.contains(&Aksi::Jeda) {
             match self.layar {
-                Layar::Terbang => self.ganti_layar(Layar::Jeda),
+                Layar::Terbang if self.menu != LayarUi::Tidak => self.buka_menu(LayarUi::Tidak),
+                Layar::Terbang => {
+                    self.simpan();
+                    self.ganti_layar(Layar::Jeda);
+                }
                 Layar::Judul | Layar::Jeda => return self.terbang(),
                 Layar::Muat => {}
             }
@@ -301,23 +504,59 @@ impl Permainan {
                 }
                 if self.pembuka.siap_diserahkan() {
                     self.sambung();
+                    self.sudah_main = true;
                     dengar::dengan(Kendali::bersihkan);
                     self.ganti_layar(Layar::Terbang);
                 }
             }
             Layar::Terbang => {
+                if self.baru_tiba {
+                    self.baru_tiba = false;
+                    let mau = self.laga.simpan().pulau;
+                    if mau != self.nomor_pulau() && self.adegan.is_none() {
+                        return self.pindah_pulau(mau);
+                    }
+                    self.naga.ganti_sifat(sb_isi::naga(self.laga.id()).sifat);
+                    self.dengan_laga(Laga::masuk);
+                    self.turuti();
+                }
+                if aksi.contains(&Aksi::Menu) {
+                    self.buka_menu(if self.menu == LayarUi::Tidak { LayarUi::Peta } else { LayarUi::Tidak });
+                }
+                self.turuti_menu();
+                if self.menu != LayarUi::Tidak || self.layar != Layar::Terbang {
+                    return;
+                }
                 let di_tanah = self.naga.keadaan == Keadaan::DiTanah;
-                let i = dengar::dengan(|k| k.ambil(dt, di_tanah));
+                let (mut i, ulti) = dengar::dengan(|k| (k.ambil(dt, di_tanah), k.ulti()));
+                let mut laga = MasukanLaga { sembur: i.sembur, keahlian: aksi.contains(&Aksi::Keahlian), ganti: None, ulti, kemudi: Vec2::new(i.x, i.y) };
+                i.x *= self.laga.porsi_kemudi();
+                i.y *= self.laga.porsi_kemudi();
                 if let Tahap::Main(p) = &self.tahap {
                     for a in aksi {
                         match a {
                             Aksi::Darat => self.naga.alih_darat(&**p, &mut self.kejadian),
                             Aksi::Putar => self.naga.menghindar(if i.x.abs() > 0.2 { i.x } else { 0.0 }, &mut self.kejadian),
-                            Aksi::Jeda => {}
+                            Aksi::Ganti(n) => laga.ganti = Some(n),
+                            Aksi::Jeda | Aksi::Keahlian | Aksi::Menu => {}
                         }
                     }
                 }
-                self.langkah(dt, &i);
+                self.langkah(dt * self.laga.laju_waktu(), &i);
+                self.dengan_laga(|g, l| g.langkah(dt, l, &laga));
+                self.laga.terbang(&self.kejadian);
+                self.naga.guncang = self.naga.guncang.max(self.laga.keluar.guncang);
+                self.turuti();
+                if self.layar != Layar::Terbang {
+                    return;
+                }
+                if !self.laga.sibuk() && let Some(h) = self.hasil.take() {
+                    self.buka_menu(LayarUi::Hasil(h));
+                }
+                self.sisa_simpan -= dt;
+                if self.sisa_simpan <= 0.0 {
+                    self.simpan();
+                }
                 self.pemandu.langkah(dt, Tanda { kemudi: i.x.abs().max(i.y.abs()) > 0.3, kepak: i.kepak, tukik: i.tukik, di_tanah: self.naga.keadaan == Keadaan::DiTanah });
                 self.kabarkan();
             }
@@ -332,6 +571,27 @@ impl Permainan {
                 &papan::Keadaan { laju: n.laju, tinggi: n.tinggi, tenaga: n.stamina / n.stamina_maks().max(1.0), lelah: n.lelah, di_tanah: n.keadaan == Keadaan::DiTanah, petunjuk: pemandu.pesan(k.alat) },
             );
         });
+    }
+
+    fn bunyikan(&mut self, dt: f32) {
+        let h = self.kamera.lihat().inverse();
+        for b in self.laga.keluar.bunyi.drain(..) {
+            self.suara.putar(&b, self.kamera.pos, h.x_axis.truncate());
+        }
+        let terbang = self.layar == Layar::Terbang && self.menu == LayarUi::Tidak;
+        self.suara.langkah(
+            dt,
+            &KeadaanMusik {
+                pulau: self.nomor_pulau(),
+                judul: matches!(self.layar, Layar::Judul | Layar::Muat),
+                tegang: self.laga.tempur.tegang(),
+                bos: self.laga.tempur.bos().is_some(),
+                ulti: self.laga.sedang_ulti(),
+                malam: halus(0.12, -0.08, arah_matahari(self.jam).y),
+                laju: if terbang { self.naga.laju } else { 0.0 },
+                jeda: !terbang && self.sudah_main,
+            },
+        );
     }
 
     fn kabarkan(&mut self) {
@@ -358,7 +618,7 @@ impl Permainan {
                 let p = &self.pembuka;
                 let b = p.bidikan();
                 let (kam, lihat, fov) = self.kamera.sambung(b.kam, b.tatap, b.fov, 0.0);
-                self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam, fov, laju: 0.0, sapu: 0.0, naga: Some(&tampil(p.naga())), naga_lain: &[], gambar: &[], pulau: 0, pelita: p.pelita(), pita: p.pita(), kabut: Pembuka::KABUT, tirai: p.tirai() });
+                self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam, fov, laju: 0.0, sapu: 0.0, naga: Some(&self.laga.tampil_bara(p.naga())), naga_lain: &[], gambar: &[], pulau: 0, pelita: p.pelita(), pita: p.pita(), kabut: Pembuka::KABUT, tirai: p.tirai() });
                 return Ok(());
             }
             let n = &self.naga;
@@ -366,7 +626,12 @@ impl Permainan {
             let k = &self.kamera;
             let (mut kam, mut lihat, mut fov) = (k.pos, k.lihat(), k.fov);
             // malam dan remang: warga desa menerbangkan pelita
-            let mut pelita = Pelita { pusat: Vec3::new(40.0, 140.0, 560.0), kotak: Vec3::new(760.0, 260.0, 760.0), kuat: halus(0.24, 0.02, arah_matahari(self.jam).y), raka: None };
+            let pulau = self.nomor_pulau();
+            let desa = match &self.tahap {
+                Tahap::Main(p) if pulau > 0 => p.cari(JenisTitik::Desa, 0).map_or(Vec3::ZERO, |t| t.pos) + Vec3::Y * 90.0,
+                _ => Vec3::new(40.0, 140.0, 560.0),
+            };
+            let mut pelita = Pelita { pusat: desa, kotak: Vec3::new(760.0, 260.0, 760.0), kuat: halus(0.24, 0.02, arah_matahari(self.jam).y), raka: None };
             let mut pita = [halus(44.0, 90.0, n.laju).max(self.daya * 0.5), 1.6];
             let mut kabut = 1.0;
             if let Some(a) = &self.alih {
@@ -380,7 +645,15 @@ impl Permainan {
                 pelita = Pelita { pusat: Vec3::new(n.pos.x, a.pelita.pusat.y, n.pos.z), kuat: sisa, raka, ..a.pelita };
                 pita = [pita[0].max(0.75 * halus(6.0, 0.0, a.lama)), 1.6 + halus(3.0, 0.0, a.lama)];
             }
-            self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam, fov, laju: n.laju, sapu: n.sapu, naga: Some(&tampil(naga)), naga_lain: &[], gambar: &[], pulau: 0, pelita, pita, kabut, tirai: [0.0; 4] });
+            if let Some((mata, tatap, kuat)) = self.laga.kamera() {
+                let dasar = if let Tahap::Main(p) = &self.tahap { p.lantai(mata.x, mata.z, mata.y).tinggi } else { 0.0 };
+                (kam, lihat, fov) = k.sambung(Vec3::new(mata.x, mata.y.max(dasar + 3.0), mata.z), tatap, 1.05, 1.0 - kuat.min(1.0));
+            }
+            self.vp = glam::camera::rh::proj::opengl::perspective(fov, self.pelukis.aspek(), 0.6, 14_000.0) * lihat;
+            self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam, fov, laju: n.laju, sapu: n.sapu, naga: Some(&self.laga.tampil(naga)), naga_lain: &self.laga.keluar.naga, gambar: &self.laga.keluar.gambar, pulau, pelita, pita, kabut, tirai: [0.0; 4] });
+            if self.layar == Layar::Terbang && !self.diam {
+                self.ui.hud(&self.laga.hud(&self.vp, self.naga.pos));
+            }
         }
         Ok(())
     }
@@ -402,6 +675,34 @@ impl Permainan {
             "{{\"x\":{:.0},\"y\":{:.0},\"z\":{:.0},\"hadap\":{:.2},\"laju\":{:.0},\"tinggi\":{:.0},\"tenaga\":{:.0},\"keadaan\":\"{keadaan}\",\"skala\":{},\"layar\":\"{:?}\"}}",
             n.pos.x, n.pos.y, n.pos.z, n.hadap, n.laju, n.tinggi, n.stamina, self.irama.skala, self.layar
         )
+    }
+
+    /// Lihat `sb_uji` di jembatan. Jawabannya keadaan tempur dalam JSON.
+    pub fn uji(&mut self, perintah: &str) -> String {
+        let (nama, angka) = perintah.split_once(':').unwrap_or((perintah, ""));
+        let n: u8 = angka.parse().unwrap_or(0);
+        let depan = self.naga.pos + self.naga.depan * 120.0;
+        match nama {
+            "musuh" => self.laga.uji_musuh(n, depan, self.nomor_pulau()),
+            "bos" => self.laga.tempur.munculkan_bos(n, depan + self.naga.depan * 120.0, 1),
+            "ulti" => self.dengan_laga(|g, l| g.uji_ulti(n, l)),
+            "pulau" => self.pindah_pulau(n.min(6)),
+            "naga" => {
+                self.laga.uji_naga(n);
+                self.turuti();
+            }
+            "" => {}
+            _ => match sb_ui::baca_aksi(perintah) {
+                Some(AksiUi::Buka(l)) => self.buka_menu(l),
+                Some(AksiUi::Tutup) => self.buka_menu(LayarUi::Tidak),
+                Some(a) => {
+                    self.dengan_laga(|g, l| g.aksi(&a, l));
+                    self.turuti();
+                }
+                None => return "perintah tidak dikenal".into(),
+            },
+        }
+        self.laga.ringkas()
     }
 
     pub fn lewati(&mut self, bagian: u32) {
