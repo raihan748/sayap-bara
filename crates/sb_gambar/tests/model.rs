@@ -7,13 +7,14 @@ fn berkas(n: &str) -> Vec<u8> {
 
 #[test]
 fn model_dari_blender_terbaca_dan_sesuai_anggaran() {
-    for (nama, dekat, jauh, kb) in [("pohon.sbm", 400, 100, 200), ("rumah.sbm", 1700, 420, 190)] {
+    for (nama, dekat, jauh, kb) in [("pohon.sbm", 400, 100, 200), ("rumah.sbm", 1700, 420, 190), ("bara.sbm", 9000, 3000, 320)] {
         let isi = berkas(nama);
         assert!(isi.len() < kb * 1024, "{nama} {} KB", isi.len() / 1024);
         for j in Model::baca(&isi).unwrap().jaring {
             let batas = if j.nama.ends_with("_0") { dekat } else { jauh };
             assert!(j.indeks.len() / 3 <= batas, "{} {} segitiga", j.nama, j.indeks.len() / 3);
-            assert!(j.kecil[1] > -3.0 && j.besar[1] * 65535.0 < 16.0, "{} tingginya janggal", j.nama);
+            // cakar naga menggantung 3,1 m di bawah pusat badannya
+            assert!(j.kecil[1] > -3.4 && j.besar[1] * 65535.0 < 16.0, "{} tingginya janggal", j.nama);
         }
     }
 }

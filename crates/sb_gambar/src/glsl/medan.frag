@@ -56,7 +56,7 @@ void main(){
   vec2 db=(rb.yz-0.5)*2.0*q.x; nb+=mix(vec3(db.x,db.y,0.0),vec3(0.0,db.y,db.x),sisi); nb=normalize(nb);
 
   float sinar=sinarSurya(uv)*bayangAwan(vW.xz); float ndl=max(dot(nb,uCahaya.xyz),0.0);
-  if(d<60.0) sinar*=bayangNaga(vW);
+  if(d<500.0) sinar*=bayangNaga(vW);
   float ao=nt.z*(0.72+0.28*dot(vec2(qg,1.0-qg),vec2(rg.a,dot(q,hh)/max(1.0-qg,0.01))));
   vec3 amb=mix(uAmbB.rgb,uAmbA.rgb,nb.y*0.5+0.5)*ao;
   // rumput dan padi ikut tembus cahaya saat matahari di depan

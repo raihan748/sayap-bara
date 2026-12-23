@@ -7,7 +7,7 @@ void main(){
   vec3 n=normalize(vec3((n1.x*dekat+n2.x*0.9+n3.x*0.6)*0.55,1.0,(n1.y*dekat+n2.y*0.9+n3.y*0.6)*0.55));
   vec2 uv=petaUV(p); vec2 luar=abs(uv-0.5); float dalamPeta=step(max(luar.x,luar.y),0.499);
   float dal=mix(14.0,(0.7778-textureLod(uNormal,uv,0.0).a)*18.0,dalamPeta);
-  float sinar=mix(1.0,sinarSurya(uv),dalamPeta)*bayangAwan(p); if(d<60.0) sinar*=bayangNaga(vW);
+  float sinar=mix(1.0,sinarSurya(uv),dalamPeta)*bayangAwan(p); if(d<500.0) sinar*=bayangNaga(vW);
 
   float siang=1.0-uWarna.w; vec3 lum=mix(vec3(0.20,0.27,0.42),mix(vec3(0.62,0.68,0.80),vec3(1.0),sinar),siang);
   lum*=mix(vec3(1.0),0.55+0.6*uPijar.rgb,0.35*siang);

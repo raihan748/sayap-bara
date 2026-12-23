@@ -17,7 +17,7 @@ float bayangAwan(vec2 p){
 float bayangNaga(vec3 w){
   vec4 p=uBayangM*vec4(w,1.0); vec3 q=p.xyz*0.5+0.5;
   if(any(lessThan(q,vec3(0.01)))||any(greaterThan(q,vec3(0.99)))) return 1.0;
-  float e=1.2/512.0, z=q.z-0.0012;
+  float e=1.3/512.0, z=q.z-0.0003;
   return (textureLod(uBayang,vec3(q.xy+vec2(e,e*0.4),z),0.0)+textureLod(uBayang,vec3(q.xy+vec2(-e*0.4,e),z),0.0)
          +textureLod(uBayang,vec3(q.xy+vec2(-e,-e*0.4),z),0.0)+textureLod(uBayang,vec3(q.xy+vec2(e*0.4,-e),z),0.0))*0.25;
 }

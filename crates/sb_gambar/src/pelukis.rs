@@ -5,6 +5,7 @@ use crate::langit::Langit;
 use crate::laut::Laut;
 use crate::medan::{MedanGpu, bidang};
 use crate::model::Model;
+use crate::naga::Naga;
 use crate::pasca::{Akhir, Pasca};
 use crate::pohon::Hutan;
 use crate::rumah::Desa;
@@ -53,20 +54,20 @@ pub struct Pelukis {
     gl: Gl,
     pub mutu: Mutu,
     pub hitung: Hitung,
-    /// Bagian yang dilewati, untuk mengukur biaya masing-masing: 1 medan, 2 laut, 4 langit, 8 awan, 16 MSAA, 32 bloom, 64 pohon, 128 rumah.
+    /// Bagian yang dilewati, untuk mengukur biaya masing-masing: 1 medan, 2 laut, 4 langit, 8 awan, 16 MSAA, 32 bloom, 64 pohon, 128 rumah, 256 naga.
     pub lewati: u32,
     layar: (i32, i32),
     skala: f32,
     ubo: glow::Buffer,
     rinci: glow::Texture,
     derau: glow::Texture,
-    bayang: glow::Texture,
     medan: MedanGpu,
     langit: Langit,
     laut: Laut,
     awan: Awan,
     hutan: Hutan,
     desa: Desa,
+    naga: Naga,
     pasca: Pasca,
     laju: f32,
 }
@@ -76,7 +77,6 @@ impl Pelukis {
         let n = tekstur::SISI;
         let rinci = tekstur_lapis(&gl, n, tekstur::LAPIS, &tekstur::rinci())?;
         let derau = tekstur(&gl, n)?;
-        let bayang = peta_bayang(&gl)?;
         let ubo = unsafe {
             let b = gl.create_buffer()?;
             gl.bind_buffer(glow::UNIFORM_BUFFER, Some(b));
@@ -94,6 +94,7 @@ impl Pelukis {
             awan: Awan::baru(&gl, derau)?,
             hutan: Hutan::baru(&gl)?,
             desa: Desa::baru(&gl)?,
+            naga: Naga::baru(&gl)?,
             pasca: Pasca::baru(&gl)?,
             gl,
             mutu,
@@ -104,7 +105,6 @@ impl Pelukis {
             ubo,
             rinci,
             derau,
-            bayang,
             laju: 0.0,
         })
     }
@@ -121,13 +121,25 @@ impl Pelukis {
         match nama {
             "pohon" => self.hutan.pasang(&self.gl, &m),
             "rumah" => self.desa.pasang(&self.gl, &m),
+            "bara" => self.naga.pasang(&self.gl, &m),
             _ => Err(format!("model {nama} tidak dikenal")),
         }
     }
 
-    /// Terima gambar daun. `unggah` mengisi tekstur yang sedang terikat.
-    pub fn pasang_daun(&mut self, unggah: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
-        self.hutan.pasang_daun(&self.gl, unggah)
+    /// Terima gambar `daun`, `bara_warna`, atau `bara_tinggi`. `unggah` mengisi tekstur yang sedang terikat.
+    pub fn pasang_gambar(&mut self, nama: &str, unggah: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+        match nama {
+            "daun" => self.hutan.pasang_daun(&self.gl, unggah),
+            "bara_warna" => self.naga.pasang_warna(&self.gl, unggah),
+            "bara_tinggi" => self.naga.pasang_tinggi(&self.gl, unggah),
+            _ => Err(format!("gambar {nama} tidak dikenal")),
+        }
+    }
+
+    /// Naga berpindah tempat mendadak: gerak lanjutannya dimulai dari awal.
+    pub fn segarkan(&mut self) {
+        self.naga.segarkan();
+        self.laju = 0.0;
     }
 
     /// Ukuran layar dalam piksel, dan porsi yang benar-benar digambar (0,5..1).
@@ -157,7 +169,7 @@ impl Pelukis {
         let b = Bingkai {
             vp: vp.to_cols_array(),
             balik: (proyeksi * putar).inverse().to_cols_array(),
-            bayang: Mat4::from_scale(Vec3::ZERO).to_cols_array(),
+            bayang: a.naga.map_or(Mat4::from_scale(Vec3::ZERO), |n| Naga::cahaya(n.pos, s.arah)).to_cols_array(),
             kam: a.kam.extend(a.waktu).to_array(),
             cahaya: s.arah.extend(s.porsi).to_array(),
             warna: s.cahaya.extend(s.malam).to_array(),
@@ -177,7 +189,6 @@ impl Pelukis {
             gl.buffer_sub_data_u8_slice(glow::UNIFORM_BUFFER, 0, bytemuck::bytes_of(&b));
             self.medan.pasang(gl);
             pasang(gl, DERAU, self.derau);
-            pasang(gl, DERAU + 1, self.bayang);
             gl.active_texture(glow::TEXTURE0 + RINCI);
             gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(self.rinci));
         }
@@ -186,7 +197,16 @@ impl Pelukis {
             self.hutan.panggang(gl, self.ubo);
             unsafe { gl.buffer_sub_data_u8_slice(glow::UNIFORM_BUFFER, 0, bytemuck::bytes_of(&b)) };
         }
+        if let Some(n) = a.naga {
+            self.naga.gerakkan(n, a.dt);
+        }
+        // peta bayangan dibersihkan walau naga tidak ada, supaya bayangan lama tidak tertinggal
+        self.naga.bayangkan(gl, a.naga.is_some() && ada(256), &self.hitung);
+        pasang(gl, DERAU + 1, self.naga.bayang.tek);
         self.pasca.buka(gl);
+        if a.naga.is_some() && ada(256) {
+            self.naga.gambar(gl, a, self.mutu, &self.hitung);
+        }
         let contoh = self.mutu != Mutu::Rendah && ada(16);
         if ada(128) {
             self.desa.gambar(gl, a.kam, &bidang, self.mutu, &self.hitung);
@@ -234,17 +254,6 @@ impl Pelukis {
 
 fn tekstur(gl: &Gl, n: usize) -> Result<glow::Texture, String> {
     crate::gl::tekstur(gl, Isi { w: n, h: n, dalam: glow::RGBA8, susun: glow::RGBA, jenis: glow::UNSIGNED_BYTE, data: Some(&tekstur::derau()) }, Saring::Bertingkat, true)
-}
-
-/// Peta kedalaman kecil khusus naga.
-fn peta_bayang(gl: &Gl) -> Result<glow::Texture, String> {
-    const S: usize = 512;
-    let t = crate::gl::tekstur(gl, Isi { w: S, h: S, dalam: glow::DEPTH_COMPONENT16, susun: glow::DEPTH_COMPONENT, jenis: glow::UNSIGNED_SHORT, data: None }, Saring::Halus, false)?;
-    unsafe {
-        gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_COMPARE_MODE, glow::COMPARE_REF_TO_TEXTURE as i32);
-        gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_COMPARE_FUNC, glow::LEQUAL as i32);
-    }
-    Ok(t)
 }
 
 #[cfg(test)]

@@ -8,7 +8,7 @@ void main(){
   vec3 T=px*ux.x+py*uy.x, B=px*ux.y+py*uy.y; float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); vec2 m=(t.yz-0.5)*ada*(1.0-smoothstep(90.0,260.0,d));
   n=normalize(n+(T*m.x+B*m.y)*k*1.9);
   vec3 al=vC.rgb*mix(1.0,0.38+t.r*1.02,ada)*(0.88+0.24*vS.w);
-  float sinar=vS.y; if(d<70.0) sinar*=bayangNaga(vW);
+  float sinar=vS.y; if(d<250.0) sinar*=bayangNaga(vW);
   float ndl=max(dot(n,uCahaya.xyz),0.0); vec3 h=normalize(uCahaya.xyz-rd); float kilap=pow(max(dot(n,h),0.0),24.0)*0.10*(b==SISIK?1.0:0.4);
   vec3 amb=mix(uAmbB.rgb*1.25,uAmbA.rgb,n.y*0.5+0.5)*vC.a;
   vec3 c=al*(uWarna.rgb*ndl*sinar*mix(0.6,1.0,vC.a)+amb)+uWarna.rgb*kilap*sinar;

@@ -142,15 +142,7 @@ def atlas():
     im.pixels.foreach_set(g.ravel())
     im.file_format, im.filepath_raw = "PNG", os.path.join(bpy.app.tempdir, "daun.png")
     im.save()
-    # WebP dibalik tegak: baris pertama = v 0, sama dengan urutan unggah ke GPU
-    im2 = bpy.data.images.new("daun_balik", UBIN * 2, UBIN * 2, alpha=True)
-    im2.pixels.foreach_set(g[::-1].ravel())
-    s = bpy.context.scene
-    s.render.image_settings.file_format, s.render.image_settings.color_mode, s.render.image_settings.quality = "WEBP", "RGBA", 82
-    s.view_settings.view_transform = "Standard"
-    jalan = os.path.join(JADI, "daun.webp")
-    im2.save_render(jalan)
-    print(f"  -> daun.webp {os.path.getsize(jalan) / 1024:.0f} KB")
+    simpan_webp("daun", g, 82)
 
 
 # ------------------------------------------------------------ pohon

@@ -1,6 +1,10 @@
 //! Membaca `.sbm`, berkas model yang diekspor dari Blender oleh `alat/blender/umum.py`.
 use crate::gl::*;
+use glam::Vec3;
 use glow::HasContext;
+
+/// Batas larik `uTulang` di `naga.vert`; tiga vec4 per tulang harus muat di 256 uniform.
+pub const MAKS_TULANG: usize = 72;
 
 /// Satu jaring: titik disimpan berkelompok per atribut, siap dikirim ke GPU apa adanya.
 #[derive(Clone, Debug, PartialEq)]
@@ -16,7 +20,16 @@ pub struct Jaring {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct Tulang {
+    pub nama: String,
+    /// Selalu lebih kecil dari nomor tulang ini sendiri.
+    pub induk: Option<usize>,
+    pub pos: Vec3,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Model {
+    pub tulang: Vec<Tulang>,
     pub jaring: Vec<Jaring>,
 }
 
@@ -47,7 +60,19 @@ impl Model {
         if p.ambil(4)? != b"SBM1" {
             return Err("bukan berkas model Sayap Bara".into());
         }
-        let banyak = p.u32()?;
+        let (banyak, nt) = (p.u32()?, p.u32()?);
+        if nt > MAKS_TULANG {
+            return Err(format!("tulang terlalu banyak: {nt}"));
+        }
+        let mut tulang = vec![];
+        for i in 0..nt {
+            let nama = String::from_utf8_lossy(p.ambil(8)?).trim_end_matches('\0').to_string();
+            let induk = p.u32()? as u32 as i32;
+            if induk >= i as i32 {
+                return Err(format!("tulang {nama}: induknya belum ada"));
+            }
+            tulang.push(Tulang { nama, induk: usize::try_from(induk).ok(), pos: Vec3::new(p.f32()?, p.f32()?, p.f32()?) });
+        }
         let mut jaring = vec![];
         for _ in 0..banyak {
             let nama = String::from_utf8_lossy(p.ambil(24)?).trim_end_matches('\0').to_string();
@@ -65,9 +90,12 @@ impl Model {
             if indeks.iter().any(|&i| i as usize >= nt) {
                 return Err(format!("jaring {nama}: segitiga menunjuk titik yang tidak ada"));
             }
+            if bertulang && titik[nt * 20..nt * 24].iter().any(|&t| t as usize >= tulang.len()) {
+                return Err(format!("jaring {nama}: menempel di tulang yang tidak ada"));
+            }
             jaring.push(Jaring { nama, bertulang, kecil, besar, skala_uv, banyak: nt, titik, indeks });
         }
-        Ok(Self { jaring })
+        Ok(Self { tulang, jaring })
     }
 
     pub fn cari(&self, nama: &str) -> Result<&Jaring, String> {

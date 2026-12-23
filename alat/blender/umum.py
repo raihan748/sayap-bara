@@ -240,12 +240,15 @@ def urai(o, gelap=None, tulang=None, normal=None):
     return d
 
 
-def tulis(berkas, daftar):
+def tulis(berkas, daftar, tulang=()):
+    """`tulang`: (nama, nomor induk atau -1, posisi Blender)."""
     os.makedirs(JADI, exist_ok=True)
     k = lambda P: np.stack([P[:, 0], P[:, 2], -P[:, 1]], 1)
     b8 = lambda x: np.clip(np.round(x), -127, 127).astype(np.int8)
     u8 = lambda x: np.clip(np.round(x * 255), 0, 255).astype(np.uint8)
-    keluar = [b"SBM1", struct.pack("<I", len(daftar))]
+    keluar = [b"SBM1", struct.pack("<II", len(daftar), len(tulang))]
+    for nama, induk, p in tulang:
+        keluar.append(nama.encode()[:8].ljust(8, b"\0") + struct.pack("<i3f", induk, p[0], p[2], -p[1]))
     for d in daftar:
         P, N = k(d["P"]), k(d["N"])
         assert len(P) < 65536, d["nama"]
@@ -272,6 +275,21 @@ def tulis(berkas, daftar):
     with open(os.path.join(JADI, berkas), "wb") as f:
         f.write(isi)
     print(f"  -> {berkas} {len(isi) / 1024:.0f} KB")
+
+
+def simpan_webp(nama, piksel, mutu):
+    """`piksel`: larik (tinggi, lebar, 4) warna layar 0..1; baris pertama = v 0, sama dengan urutan unggah ke GPU."""
+    os.makedirs(JADI, exist_ok=True)
+    h, w = piksel.shape[:2]
+    im = bpy.data.images.new(nama, w, h, alpha=True)
+    im.pixels.foreach_set(piksel[::-1].astype(np.float32).ravel())
+    s = bpy.context.scene
+    f = s.render.image_settings
+    f.file_format, f.color_mode, f.quality = "WEBP", "RGBA", mutu
+    s.view_settings.view_transform = "Standard"
+    jalan = os.path.join(JADI, nama + ".webp")
+    im.save_render(jalan)
+    print(f"  -> {nama}.webp {os.path.getsize(jalan) / 1024:.0f} KB")
 
 
 def pohon_bvh(daftar):

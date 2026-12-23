@@ -40,8 +40,8 @@ pub fn pasang_model(nama: &str, isi: &[u8]) -> Result<(), JsValue> {
 }
 
 #[wasm_bindgen]
-pub fn pasang_daun(gambar: &web_sys::ImageBitmap) -> Result<(), JsValue> {
-    dengan(|p| p.pasang_daun(gambar))
+pub fn pasang_gambar(nama: &str, gambar: &web_sys::ImageBitmap) -> Result<(), JsValue> {
+    dengan(|p| p.pasang_gambar(nama, gambar))
 }
 
 /// Mengukur satu adegan dengan menunggu GPU selesai di tiap bingkai. Jawabannya JSON.
@@ -59,6 +59,16 @@ pub fn sb_lewati(bagian: u32) {
     MAIN.with(|m| {
         if let Some(p) = m.borrow_mut().as_mut() {
             p.lewati(bagian);
+        }
+    });
+}
+
+/// Isi meter pamungkas untuk adegan uji, 0..1.
+#[wasm_bindgen]
+pub fn sb_daya(isi: f32) {
+    MAIN.with(|m| {
+        if let Some(p) = m.borrow_mut().as_mut() {
+            p.daya = isi.clamp(0.0, 1.0);
         }
     });
 }

@@ -2,7 +2,7 @@ use glam::{Mat4, Vec3};
 use glow::HasContext;
 use sb_dunia::{Kemajuan, Pembangun, Pulau};
 use sb_gambar::{Adegan, Gl, Mutu, Pelukis};
-use sb_kontrak::{Masukan, SifatNaga};
+use sb_kontrak::{KeadaanNaga, Masukan, SifatNaga};
 use sb_sim::{Kamera, Penerbang};
 use std::rc::Rc;
 use wasm_bindgen::{JsCast, JsValue};
@@ -21,6 +21,7 @@ pub struct Permainan {
     naga: Penerbang,
     kamera: Kamera,
     jam: f32,
+    pub daya: f32,
     waktu: f32,
     lalu: f64,
     diam: bool,
@@ -51,6 +52,7 @@ impl Permainan {
             naga: Penerbang::baru(SifatNaga::BARA),
             kamera: Kamera::default(),
             jam: 0.33,
+            daya: 0.0,
             waktu: 0.0,
             lalu: 0.0,
             diam: false,
@@ -61,10 +63,10 @@ impl Permainan {
         self.pelukis.pasang_model(nama, isi)
     }
 
-    pub fn pasang_daun(&mut self, gambar: &web_sys::ImageBitmap) -> Result<(), String> {
+    pub fn pasang_gambar(&mut self, nama: &str, gambar: &web_sys::ImageBitmap) -> Result<(), String> {
         let k = &self.konteks;
-        self.pelukis.pasang_daun(|| {
-            k.tex_image_2d_with_u32_and_u32_and_image_bitmap(glow::TEXTURE_2D, 0, glow::RGBA8 as i32, glow::RGBA, glow::UNSIGNED_BYTE, gambar).map_err(|_| "gambar daun ditolak GPU".into())
+        self.pelukis.pasang_gambar(nama, || {
+            k.tex_image_2d_with_u32_and_u32_and_image_bitmap(glow::TEXTURE_2D, 0, glow::RGBA8 as i32, glow::RGBA, glow::UNSIGNED_BYTE, gambar).map_err(|_| format!("gambar {nama} ditolak GPU"))
         })
     }
 
@@ -94,6 +96,7 @@ impl Permainan {
         };
         self.naga.taruh(pos, hadap);
         self.kamera.lompat(hadap);
+        self.pelukis.segarkan();
     }
 
     pub fn bingkai(&mut self, t: f64) -> bool {
@@ -131,7 +134,9 @@ impl Permainan {
         self.pelukis.ukuran(w, h, 1.0)?;
         if matches!(self.tahap, Tahap::Main(_)) {
             let lihat: Mat4 = self.kamera.lihat();
-            self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam: self.kamera.pos, fov: self.kamera.fov, laju: self.naga.laju, sapu: self.naga.sapu, naga: None });
+            let n = &self.naga;
+            let naga = KeadaanNaga { pos: n.pos, putaran: n.putaran(), kecepatan: n.kecepatan, pose: n.pose(), daya: self.daya };
+            self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam: self.kamera.pos, fov: self.kamera.fov, laju: n.laju, sapu: n.sapu, naga: Some(&naga) });
         }
         Ok(())
     }

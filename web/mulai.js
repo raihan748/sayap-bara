@@ -29,6 +29,6 @@ await init({ module_or_path: await wasm.arrayBuffer() });
 sb.mulai();
 for (const [k, nama] of Object.keys(ASET).entries()) {
   if (nama.endsWith('.sbm')) sb.pasang_model(nama.slice(0, -4), new Uint8Array(await isi[k].arrayBuffer()));
-  else sb.pasang_daun(await createImageBitmap(isi[k], { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+  else sb.pasang_gambar(nama.slice(0, -5), await createImageBitmap(isi[k], { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
 }
 window.sb = sb;
