@@ -122,7 +122,8 @@ impl Papan {
             self.warta_lalu = isi.into();
         }
         let _ = self.warta.class_list().add_1("ada");
-        self.warta_sisa = 3.2;
+        // kalimat panjang diberi waktu baca lebih lama
+        self.warta_sisa = (isi.chars().count() as f32 * 0.06).clamp(3.2, 6.5);
     }
 
     pub fn perbarui(&mut self, dt: f32, k: &Kendali, s: &Keadaan) {

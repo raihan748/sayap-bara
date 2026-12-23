@@ -569,6 +569,23 @@ def gadang(r):
     return R
 
 
+def marawa(r):
+    """Bendera adat Minangkabau: kain panjang hitam, merah, kuning di tiang yang merunduk."""
+    R = Rakit()
+    for x, y, t in ((-1.6, 0, 10.4), (1.4, .5, 9.6)):
+        n = 7 if r else 4
+        P = [Vector((x + 1.9 * (i / n) ** 4, y, -.4 + t * (i / n) - .9 * (i / n) ** 5)) for i in range(n + 1)]
+        R.tabung(P, [.1 - .06 * i / n for i in range(n + 1)], 4 if r else 3, BAMBU)
+        for i in range(1, n):
+            for k, w in enumerate((HITAM, MERAH, KUNING)):
+                a, b = (P[j] + Vector((0, 0, -.05)) for j in (i, i + 1))
+                l0, l1 = (.62 * (1 - .45 * j / n) for j in (i, i + 1))
+                q = [a + Vector((k * l0, 0, 0)), a + Vector(((k + 1) * l0, 0, 0)), b + Vector(((k + 1) * l1, 0, 0)), b + Vector((k * l1, 0, 0))]
+                R.muka(q, w)
+                R.muka(q[::-1], w)
+    return R
+
+
 def rangkiang(r):
     """Lumbung padi di halaman rumah gadang."""
     R = Rakit()
@@ -843,7 +860,7 @@ def kelir(r):
     return R
 
 
-DAFTAR = (penjor, umbul, meru, uma, uma_kecil, kubur, candi, tenun, bugis, bajo, pinisi, honai, hunila, pagar, pandang, gadang, rangkiang, bolon, tongkonan, alang, lamin, enggang, bentar, gunungan, wayang, kelir)
+DAFTAR = (penjor, umbul, meru, uma, uma_kecil, kubur, candi, tenun, bugis, bajo, pinisi, honai, hunila, pagar, pandang, gadang, rangkiang, marawa, bolon, tongkonan, alang, lamin, enggang, bentar, gunungan, wayang, kelir)
 
 if __name__ == "__main__":
     bersih()

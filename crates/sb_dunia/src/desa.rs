@@ -23,7 +23,7 @@ fn halangi(rumah: &[Rumah]) -> Vec<Halangan> {
         // benda lebar dan pipih memakai deretan tiang kecil, bukan satu tabung besar yang menghalangi udara kosong
         let (n, panjang, sumbu) = match q.jenis {
             // yang tipis atau rendah boleh ditembus
-            Gapura | Bentar | Penjor | Umbul | Tenun | Pagar | Wayang => continue,
+            Gapura | Bentar | Penjor | Umbul | Marawa | Tenun | Pagar | Wayang => continue,
             Gunungan => (3, lx * 0.6, 0.0),
             Kelir => (7, lx, 0.0),
             Gadang | Lamin => (3, lx * 0.7, 0.0),
@@ -131,11 +131,6 @@ impl Kampung<'_> {
         for (x, z) in [(-58.0, -38.0), (-60.0, 2.0), (59.0, -30.0), (61.0, 10.0), (-52.0, -84.0), (54.0, -80.0)] {
             self.t(Bugis, x, z, 0.0, 1.0);
         }
-        for i in 0..4 {
-            for s in [-1.0, 1.0] {
-                self.t(Umbul, s * 11.5, -46.0 + i as f32 * 32.0, 0.0, 0.9);
-            }
-        }
         for (x, z) in [(-30.0, 122.0), (32.0, 118.0), (-34.0, 152.0), (36.0, 148.0), (-33.0, 183.0), (40.0, 180.0), (-60.0, 138.0), (64.0, 134.0), (-62.0, 172.0), (68.0, 168.0)] {
             let s = self.r.antara(0.95, 1.12);
             self.air(Bajo, x, z, if x < 0.0 { FRAC_PI_2 } else { -FRAC_PI_2 }, s);
@@ -193,8 +188,8 @@ impl Kampung<'_> {
         for (x, z, h) in [(18.0, 0.0, 0.2), (60.0, 1.0, FRAC_PI_2), (98.0, 0.0, 0.0), (-40.0, 14.0, 0.1), (-24.0, 20.0, -0.2)] {
             self.t(Tenun, x, z, h, 1.2);
         }
-        for (x, z) in [(-12.0, 52.0), (12.0, 52.0), (-12.0, 82.0), (12.0, 82.0)] {
-            self.t(Umbul, x, z, 0.0, 1.1);
+        for (x, z) in [(-12.0, 52.0), (12.0, 52.0), (-12.0, 82.0), (12.0, 82.0), (-68.0, -26.0), (-22.0, -28.0)] {
+            self.t(Marawa, x, z, 0.0, 1.2);
         }
     }
 
@@ -215,9 +210,6 @@ impl Kampung<'_> {
         self.t(Lamin, -74.0, -112.0, 0.6, 1.0);
         for (x, z, s) in [(-98.0, -30.0, 1.5), (-84.0, -48.0, 1.25), (-70.0, -66.0, 1.5), (-112.0, -14.0, 1.25)] {
             self.t(Enggang, x, z, 0.8, s);
-        }
-        for (x, z) in [(-40.0, 58.0), (0.0, 62.0), (40.0, 58.0), (80.0, 50.0)] {
-            self.t(Umbul, x, z, 0.0, 1.1);
         }
     }
 

@@ -88,6 +88,7 @@ pub enum JenisRumah {
     Pandang,
     Gadang,
     Rangkiang,
+    Marawa,
     Bolon,
     Tongkonan,
     Alang,
@@ -100,12 +101,12 @@ pub enum JenisRumah {
 }
 
 impl JenisRumah {
-    pub const JUMLAH: usize = 31;
+    pub const JUMLAH: usize = 32;
     #[rustfmt::skip]
     pub const SEMUA: [Self; Self::JUMLAH] = [
         Self::Joglo, Self::Limasan, Self::Lumbung, Self::Pendopo, Self::Gapura, Self::Penjor, Self::Umbul, Self::Meru,
         Self::Uma, Self::UmaKecil, Self::Kubur, Self::Candi, Self::Tenun, Self::Bugis, Self::Bajo, Self::Pinisi,
-        Self::Honai, Self::Hunila, Self::Pagar, Self::Pandang, Self::Gadang, Self::Rangkiang, Self::Bolon, Self::Tongkonan,
+        Self::Honai, Self::Hunila, Self::Pagar, Self::Pandang, Self::Gadang, Self::Rangkiang, Self::Marawa, Self::Bolon, Self::Tongkonan,
         Self::Alang, Self::Lamin, Self::Enggang, Self::Bentar, Self::Gunungan, Self::Wayang, Self::Kelir,
     ];
     /// Nama jaring di berkas model, tanpa akhiran tingkat rincian.
@@ -133,6 +134,7 @@ impl JenisRumah {
             Self::Pandang => "pandang",
             Self::Gadang => "gadang",
             Self::Rangkiang => "rangkiang",
+            Self::Marawa => "marawa",
             Self::Bolon => "bolon",
             Self::Tongkonan => "tongkonan",
             Self::Alang => "alang",
@@ -169,6 +171,7 @@ impl JenisRumah {
             Self::Pandang => [1.8, 1.8, 14.5],
             Self::Gadang => [12.5, 6.4, 16.5],
             Self::Rangkiang => [3.3, 2.1, 10.6],
+            Self::Marawa => [4.3, 0.6, 9.2],
             Self::Bolon => [4.5, 9.3, 13.9],
             Self::Tongkonan => [3.2, 11.6, 14.3],
             Self::Alang => [2.2, 6.7, 10.3],
