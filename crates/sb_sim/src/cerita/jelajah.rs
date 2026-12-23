@@ -191,7 +191,7 @@ impl Cerita {
             self.sisi.teka = (n, 0, None);
         }
         let (aktif, mut nyala, sentuh) = self.sisi.teka;
-        let lentera: [Vec3; 4] = std::array::from_fn(|i| keliling(k, pusat, i as f32 * 1.5708, 40.0, 22.0));
+        let lentera: [Vec3; 4] = std::array::from_fn(|i| keliling(k, pusat, i as f32 * std::f32::consts::FRAC_PI_2, 40.0, 22.0));
         for (i, p) in lentera.iter().enumerate() {
             let menyala = aktif == n && urut.iter().take(nyala).any(|&u| u == i);
             g.benda(Benda::Lentera, *p, 5.0, if menyala { EMAS } else { REDUP }, if menyala { 1.0 } else { 0.1 });

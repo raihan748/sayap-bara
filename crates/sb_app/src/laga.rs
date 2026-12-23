@@ -168,7 +168,7 @@ impl Laga {
     pub fn ringkas(&self) -> String {
         let t = self.cerita.tujuan();
         format!(
-            "{{\"musuh\":{},\"bos\":{:?},\"nyawa\":{:.2},\"meter\":{:.2},\"misi\":{:?},\"tujuan\":{:?},\"gambar\":{},\"ulti\":{},\"ucap\":{}}}",
+            "{{\"musuh\":{},\"bos\":{:?},\"nyawa\":{:.2},\"meter\":{:.2},\"misi\":{:?},\"tujuan\":{:?},\"gambar\":{},\"ulti\":{},\"ucap\":{},\"letak\":{:?}}}",
             self.musuh.len(),
             self.tempur.bos().map_or(-1.0, |b| b.1),
             self.tempur.nyawa(self.tempur.aktif()),
@@ -177,7 +177,8 @@ impl Laga {
             t.teks,
             self.keluar.gambar.len(),
             self.ulti.is_some(),
-            self.ucap.len()
+            self.ucap.len(),
+            self.tempur.letak_bos().unwrap_or_default().to_array()
         )
     }
 

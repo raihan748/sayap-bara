@@ -24,8 +24,11 @@ Ada juga penjinakan naga, evolusi, pusaka, delapan bangunan desa, tugas harian, 
 
 Empat bos (Akar Murka, Watu Murka, Penelan Kapal, Kidung Beku), Raka, Nenek Wulan, dan penunggang naga dipahat di Blender lewat skrip di `alat/blender/`, lengkap dengan rangka 17 sampai 60 tulang dan tiga rekaman gerak: diam, menyerang, meraung.
 
+![Empat bos, penunggang, Raka, Nenek Wulan, dan satu jurus](gambar/tokoh.jpg)
+
 - Gerak bos mengikuti serangannya: ancang-ancang selesai tepat saat tanda bahayanya habis.
 - Penunggang ikut condong, menunjuk saat naganya menyembur, dan mengepalkan tangan ke langit saat pamungkasnya penuh.
+- Bos yang dihujani api tetap terbaca bentuknya. Dulu ia berubah putih polos.
 - Model baru diunduh saat pertama diperlukan. Selama belum tiba, permainan memakai bentuk lama.
 - HP dan perangkat bermemori kecil memakai tekstur setengah ukuran.
 
@@ -48,6 +51,8 @@ Geni Ulo, Kala Gelap, dan Raka bertarung sebagai naga, jadi memakai tubuh naga d
 | Desa, Sedang, 1536×1152 | 15 ms | 12,7–14,2 ms |
 | Desa, Sedang, 1280×800 | | 9,7–10,3 ms |
 | Desa, Rendah, 1024×768 | | 6,5–6,8 ms |
+
+Sesudah bos dan penunggang baru masuk, versi lama dan baru diukur bergantian di laptop yang sama. Waktu gambar desa tidak berubah: 20 ms pada 1280×800 Sedang dan 16–17 ms pada 1024×768 Rendah untuk keduanya (24 Desember 2026, laptop sedang lebih lambat daripada saat tabel di atas dibuat). Satu bos di layar menambah 0–3 ms.
 
 Diukur dari paket rilis saat laptop diisi daya. Pemutar video ikut memakai sekitar 22 % GPU. Pengukuran pertama setelah halaman dibuka lebih lambat (9–23 ms) sampai GPU menaikkan kecepatannya, dan tidak dihitung di tabel. Enam pulau lain butuh 10–18 ms pada 1280×800. Dimainkan langsung, permainan berjalan 56 bingkai per detik dengan resolusi diturunkan otomatis ke 80 %.
 

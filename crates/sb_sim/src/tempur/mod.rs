@@ -443,6 +443,10 @@ impl Tempur {
         Some((b.id, (m.nyawa / m.maks).clamp(0.0, 1.0), b.babak))
     }
 
+    pub fn letak_bos(&self) -> Option<Vec3> {
+        self.dunia.cari(self.dunia.bos.as_ref()?.nomor).map(|m| m.pos)
+    }
+
     pub fn beruntun(&self) -> u32 {
         self.beruntun
     }

@@ -36,6 +36,8 @@ void main(){
   vec3 kl=uLampu.xyz-vW; float jl=dot(kl,kl)/(uKeadaan.w*uKeadaan.w);
   c+=al*vec3(1.55,0.78,0.30)*uLampu.w/(1.0+jl*9.0)*(0.30+0.70*max(dot(n,kl)*inversesqrt(dot(kl,kl)+1e-6),0.0))*(0.35+0.65*uWarna.w)*mix(0.5,1.0,ao);
   float nyala=uKeadaan.x; c=mix(c,al*(1.0+2.6*nyala),pijar);
-  vec3 layar=mix(tampil(c),vec3(1.0),uKeadaan.y*0.7);
-  oC=vec4(kabut(layar,rel),clamp(max(max(pijar*(0.25+0.65*nyala),uKeadaan.y*0.35),es?(0.05+0.35*fr)*nyala:0.0),0.0,1.0));
+  // kena pukul: cahaya hangat menggaris tepinya, ukirannya tetap terbaca walau dihujani api
+  float kena=uKeadaan.y*(0.12+0.62*pow(1.0-clamp(dot(n,-rd),0.0,1.0),1.8));
+  vec3 layar=1.0-(1.0-clamp(tampil(c),0.0,1.0))*(1.0-kena*vec3(1.0,0.88,0.66));
+  oC=vec4(kabut(layar,rel),clamp(max(max(pijar*(0.25+0.65*nyala),uKeadaan.y*0.10),es?(0.05+0.35*fr)*nyala:0.0),0.0,1.0));
 }

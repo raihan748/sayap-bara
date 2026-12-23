@@ -307,4 +307,9 @@ def simpan(nama):
     bpy.context.preferences.filepaths.save_version = 0
     # ruang kerja lain menyimpan folder Dokumen pemilik komputer di dalam berkas
     bpy.data.batch_remove([w for w in bpy.data.workspaces if w != bpy.context.workspace])
+    # gambar yang tertanam mengingat jalur lengkap asalnya
+    for i in bpy.data.images:
+        i.filepath = "//" + i.name
+        for q in i.packed_files:
+            q.filepath = i.filepath
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SUMBER, nama + ".blend"), compress=True)

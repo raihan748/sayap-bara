@@ -1,4 +1,5 @@
 """Penunggang naga: remaja nelayan; rompi biru bersulam emas, samping songket, keris, ikat kepala, selendang panjang.
+`-- muda` membuat Wulan muda, penunggang Kala Fajar, di atas kerangka yang sama (hanya untuk film).
 Titik nol di pelana. Satuan 2,2 m; `D(samping, atas, depan)` memakai meter naga."""
 import os
 import sys
@@ -7,6 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from manusia import *
 
 S = 2.2
+MUDA = "muda" in sys.argv
 D = lambda x, y, z: np.array((x, -z, y), float) / S
 p = Pahat("penunggang")
 p.ao = .30
@@ -18,8 +20,12 @@ for n, s in (("L", 1), ("R", -1)):
         p.sendi(t + n, i + n if t not in ("bahu", "paha") else i, D(q[0] * s, q[1], q[2]))
 for i in range(6):
     p.sendi(f"sel{i}", f"sel{i - 1}" if i else "dada", D(0, .90 - .02 * i, -.12 - .42 * i))
-W = Wajah(p, K, U, kulit="#a06a45", bibir="#95503f", alis="#120c0a", iris="#4a2a12", anak=.40, senyum=.30)
+W = Wajah(p, K, U, kulit="#b07a52", bibir="#a3453d", alis="#140d0b", iris="#4a2a12", anak=.12, perempuan=1, senyum=.35) if MUDA else Wajah(p, K, U, kulit="#a06a45", bibir="#95503f", alis="#120c0a", iris="#4a2a12", anak=.40, senyum=.30)
 NILA, NILA2, EMAS, MERAH, GADING, SOGA = (rgb(x) for x in ("#1c3a72", "#10224a", "#e2ac40", "#a81f1a", "#eadfc6", "#4a2c18"))
+SELENDANG, SULAM = MERAH, EMAS
+if MUDA:
+    NILA, NILA2, SOGA, GADING = rgb("#8a2150"), rgb("#4e0f2e"), rgb("#4a1a2a"), rgb("#d9b06a")
+    SELENDANG, SULAM = rgb("#ecd3a0"), rgb("#9a2338")
 
 
 def emas(c, m):
@@ -94,14 +100,18 @@ def bentuk_kain(P):
     return np.maximum(d, np.maximum(Y0 - P[:, 1], P[:, 1] - Y1 + .012 * np.abs(np.sin(P[:, 0] * 260))))
 
 
+def sulam(c, m):
+    return lebur(c, SULAM, np.clip(m, 0, 1))
+
+
 def warna_selendang(P, L, N, ao, h):
     v, w, _ = _kain(P)
     x = np.abs(P[:, 0]) / w
-    c = lebur(MERAH * .85, MERAH * 1.15, awan(P * 9))
-    c = emas(c, tangga(.035, .015, np.abs(x - .80)) + .8 * tangga(.03, .012, np.abs(x - .93)))
-    c = emas(c, .85 * parang(P[:, 0], P[:, 1], .034) * tangga(.70, .76, v) * tangga(.80, .74, x))
-    c = emas(c, tangga(.012, .006, np.abs(v - .71)) + tangga(.975, .985, v))
-    c = emas(c, .7 * np.exp(-(np.hypot((P[:, 1] * 18) % 1 - .5, P[:, 0] * 18) / .11) ** 2) * (v < .69))
+    c = lebur(SELENDANG * .85, SELENDANG * 1.15, awan(P * 9))
+    c = sulam(c, tangga(.035, .015, np.abs(x - .80)) + .8 * tangga(.03, .012, np.abs(x - .93)))
+    c = sulam(c, .85 * parang(P[:, 0], P[:, 1], .034) * tangga(.70, .76, v) * tangga(.80, .74, x))
+    c = sulam(c, tangga(.012, .006, np.abs(v - .71)) + tangga(.975, .985, v))
+    c = sulam(c, .7 * np.exp(-(np.hypot((P[:, 1] * 18) % 1 - .5, P[:, 0] * 18) / .11) ** 2) * (v < .69))
     return c * (.9 + .2 * derau(P * 240)[:, None]), np.zeros(len(P)), np.full(len(P), .72)
 
 
@@ -131,7 +141,10 @@ for n, s in (("L", 1), ("R", -1)):
     J = {k: np.array(p.tulang[p.no[k + n]][2]) for k in ("bahu", "siku", "tangan", "paha", "lutut", "kaki")}
     m = lambda a, b, t: J[a] * (1 - t) + J[b] * t
     p.rantai([J["bahu"], m("bahu", "siku", .30)], [.092 / S, .098 / S], "bahu" + n, "atasan", .018)
-    p.rantai([m("bahu", "siku", .22), m("bahu", "siku", .38)], [.074 / S, .092 / S], "bahu" + n, "atasan", .003, kurang=True)
+    if MUDA:  # lengan kebaya sampai bawah siku
+        p.rantai([J["bahu"], m("bahu", "siku", .5), J["siku"], m("siku", "tangan", .30)], [.080 / S, .078 / S, .068 / S, .080 / S], "bahu" + n, "atasan", .010)
+    else:
+        p.rantai([m("bahu", "siku", .22), m("bahu", "siku", .38)], [.074 / S, .092 / S], "bahu" + n, "atasan", .003, kurang=True)
     p.rantai([J["bahu"], m("bahu", "siku", .45), J["siku"]], [.070 / S, .070 / S, .054 / S], "bahu" + n, "kulit", .002)
     p.cincin(m("bahu", "siku", .56), .066 / S, .008 / S, "bahu" + n, "emas", .001, poros(J["siku"] - J["bahu"]), pipih=.6)
     p.elips(m("bahu", "siku", .56) + np.array((s * .066, 0, .004)) / S, np.array((.010, .022, .028)) / S, "bahu" + n, "emas", .003)
@@ -155,17 +168,34 @@ for n, s in (("L", 1), ("R", -1)):
     p.kotak(q(.004, -.128, .11) / S, np.array((.050, .180, .012)) / S, "kaki" + n, "kayu", .004, bulat=.004)
 # rambut dan ikat kepala
 tudung(p, W.q(0, .09, .64), np.array((.405, .475, .415)) * U, W.q(0, -.50, .36), np.array((.320, .43, .33)) * U, "kepala", "rambut", .012 * U)
-for i, (a, b, l) in enumerate(((-.30, .72, .20), (-.20, .86, .25), (-.08, .93, .27), (.06, .95, .24), (.18, .88, .28), (.29, .74, .20))):
-    p.rantai([W.q(a, -.345 + abs(a) * .45, .74), W.q(a * 1.12 + .02, -.415 + abs(a) * .50, .67), W.q(a * 1.22 + .05, -.405 + abs(a) * .55, .70 - l * .62)], [.048 * U, .046 * U, .006 * U], "kepala", "rambut", .016 * U)
-    p.rantai([W.q(a * .8, -.10 + .05 * i, .90), W.q(a * .9 + .03, -.02 + .06 * i, 1.03), W.q(a + .07, .10 + .06 * i, 1.07 - .02 * i)], [.075 * U, .055 * U, .006 * U], "kepala", "rambut", .03 * U)
-for i in range(11):
-    a = -1.9 + i * .38
-    o = np.array((math.sin(a) * .40, math.cos(a) * .46 + .09, 0))
-    p.rantai([W.q(o[0] * .95, o[1] * .95, .52), W.q(o[0] * 1.10, o[1] * 1.10, .34), W.q(o[0] * 1.12, o[1] * 1.16, .16 + .05 * (i % 2))], [.085 * U, .070 * U, .010 * U], "kepala", "rambut", .03 * U)
-p.cincin(W.q(0, .045, .735), .400 * U, .052 * U, "kepala", "ikat", .004, putar(.10) @ np.diag((.96, 1.12, 1)).astype(float), pipih=.55)
-p.elips(W.q(0, .53, .70), np.array((.095, .070, .085)) * U, "ujung", "ikat", .006)
-for s, l in ((-1, 1.0), (1, 1.25)):
-    p.rantai([W.q(s * .03, .55, .70), W.q(s * .16, .85 * l, .70), W.q(s * .20, 1.30 * l, .58), W.q(s * .30, 1.85 * l, .56)], [.075 * U, .120 * U, .125 * U, .095 * U], "ujung", "ikat", .004, pipih=((0, 0, 1), 2.6) if s > 0 else ((.6, 0, .8), 2.6))
+if MUDA:  # rambut disanggul, sisanya tergerai, bertusuk konde emas
+    for i in range(9):
+        a = (i - 4) / 4
+        p.rantai([W.q(a * .33, -.30 + abs(a) * .16, .80 - abs(a) * .12), W.q(a * .40, .06, .92 - abs(a) * .16), W.q(a * .20, .46, .78)], [.060 * U, .085 * U, .075 * U], "kepala", "rambut", .035 * U)
+    for s in (-1, 1):
+        p.rantai([W.q(s * .37, -.16, .62), W.q(s * .42, -.10, .40), W.q(s * .40, -.06, .12), W.q(s * .36, -.03, -.06)], [.050 * U, .046 * U, .032 * U, .006 * U], "kepala", "rambut", .02 * U)
+    p.elips(W.q(0, .55, .80), np.array((.235, .20, .225)) * U, "kepala", "rambut", .02 * U)
+    p.cincin(W.q(0, .47, .79), .185 * U, .030 * U, "kepala", "emas", .002, poros((0, 1, .1)))
+    for s in (-1, 0, 1):
+        p.rantai([W.q(s * .10, .52, .95), W.q(s * .20, .50, 1.13 - .03 * abs(s))], [.014 * U, .022 * U], "kepala", "emas", .001)
+        p.elips(W.q(s * .205, .50, 1.15 - .03 * abs(s)), .034 * U, "kepala", "emas", .002)
+    for s, l in ((-.12, .9), (0, 1.15), (.12, 1.0)):
+        p.rantai([W.q(s, .58, .68), W.q(s * 1.6, .95 * l, .55), W.q(s * 2.0, 1.45 * l, .42), W.q(s * 2.6, 2.05 * l, .40)], [.085 * U, .115 * U, .095 * U, .010 * U], "ujung", "rambut", .03 * U)
+    for s in (-1, 1):
+        p.elips(W.q(s * .372, .02, .33), .022 * U, "kepala", "emas", .001)
+        p.elips(W.q(s * .374, .02, .27), np.array((.014, .014, .030)) * U, "kepala", "emas", .001)
+else:
+    for i, (a, b, l) in enumerate(((-.30, .72, .20), (-.20, .86, .25), (-.08, .93, .27), (.06, .95, .24), (.18, .88, .28), (.29, .74, .20))):
+        p.rantai([W.q(a, -.345 + abs(a) * .45, .74), W.q(a * 1.12 + .02, -.415 + abs(a) * .50, .67), W.q(a * 1.22 + .05, -.405 + abs(a) * .55, .70 - l * .62)], [.048 * U, .046 * U, .006 * U], "kepala", "rambut", .016 * U)
+        p.rantai([W.q(a * .8, -.10 + .05 * i, .90), W.q(a * .9 + .03, -.02 + .06 * i, 1.03), W.q(a + .07, .10 + .06 * i, 1.07 - .02 * i)], [.075 * U, .055 * U, .006 * U], "kepala", "rambut", .03 * U)
+    for i in range(11):
+        a = -1.9 + i * .38
+        o = np.array((math.sin(a) * .40, math.cos(a) * .46 + .09, 0))
+        p.rantai([W.q(o[0] * .95, o[1] * .95, .52), W.q(o[0] * 1.10, o[1] * 1.10, .34), W.q(o[0] * 1.12, o[1] * 1.16, .16 + .05 * (i % 2))], [.085 * U, .070 * U, .010 * U], "kepala", "rambut", .03 * U)
+    p.cincin(W.q(0, .045, .735), .400 * U, .052 * U, "kepala", "ikat", .004, putar(.10) @ np.diag((.96, 1.12, 1)).astype(float), pipih=.55)
+    p.elips(W.q(0, .53, .70), np.array((.095, .070, .085)) * U, "ujung", "ikat", .006)
+    for s, l in ((-1, 1.0), (1, 1.25)):
+        p.rantai([W.q(s * .03, .55, .70), W.q(s * .16, .85 * l, .70), W.q(s * .20, 1.30 * l, .58), W.q(s * .30, 1.85 * l, .56)], [.075 * U, .120 * U, .125 * U, .095 * U], "ujung", "ikat", .004, pipih=((0, 0, 1), 2.6) if s > 0 else ((.6, 0, .8), 2.6))
 # selendang: melingkar di leher, menjuntai panjang ke belakang
 p.cincin(D(0, .865, .018), .096 / S, .044 / S, "dada", "selendang", .008, putar(-.20), pipih=.85)
 p.elips(D(0, .885, -.105), np.array((.085, .060, .055)) / S, "dada", "selendang", .012)
@@ -224,6 +254,6 @@ def raung(t):
 GERAK = lambda: [klip(p, "diam", 5, 12, diam), klip(p, "serang", 2.0, 20, serang), klip(p, "raung", 2.0, 20, raung)]
 if __name__ == "__main__":
     if "intip" in sys.argv:
-        intip(p, .0040, os.path.join(AKAR, "trailer", "intip", p.nama), [((1.5, -2.6, .95), (.0, .05, .14)), ((-1.3, 2.4, 1.1), (0, .25, .14)), ((.18, -.95, .56), (0, -.02, .50))], (760, 760))
+        intip(p, .0040, os.path.join(AKAR, "trailer", "intip", p.nama + "_muda" * MUDA), [((1.5, -2.6, .95), (.0, .05, .14)), ((-1.3, 2.4, 1.1), (0, .25, .14)), ((.18, -.95, .56), (0, -.02, .50))], (760, 760))
     else:
-        panggang(p, 13000, .0033, 2048, .0011, .018, perbesar(.42, 1.7), GERAK())
+        panggang(p, 13000, .0033, 2048, .0011, .018, perbesar(.42, 1.7), GERAK(), "penunggang_muda" if MUDA else None)
