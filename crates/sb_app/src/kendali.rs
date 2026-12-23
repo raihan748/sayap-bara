@@ -8,6 +8,10 @@ pub enum Aksi {
     Darat,
     Putar,
     Jeda,
+    Keahlian,
+    /// Slot formasi 0..3.
+    Ganti(u8),
+    Menu,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,6 +28,11 @@ pub enum Tombol {
     Tukik,
     Putar,
     Darat,
+    Sembur,
+    Keahlian,
+    Ulti,
+    Menu,
+    Naga(u8),
 }
 
 impl Tombol {
@@ -33,6 +42,25 @@ impl Tombol {
             "tukik" => Self::Tukik,
             "putar" => Self::Putar,
             "darat" => Self::Darat,
+            "sembur" => Self::Sembur,
+            "keahlian" => Self::Keahlian,
+            "ulti" => Self::Ulti,
+            "menu" => Self::Menu,
+            "naga1" => Self::Naga(0),
+            "naga2" => Self::Naga(1),
+            "naga3" => Self::Naga(2),
+            _ => return None,
+        })
+    }
+
+    /// Perintah sekali tekan milik tombol ini.
+    fn aksi(self) -> Option<Aksi> {
+        Some(match self {
+            Self::Darat => Aksi::Darat,
+            Self::Putar => Aksi::Putar,
+            Self::Keahlian => Aksi::Keahlian,
+            Self::Menu => Aksi::Menu,
+            Self::Naga(n) => Aksi::Ganti(n),
             _ => return None,
         })
     }
@@ -77,10 +105,12 @@ pub struct Kendali {
     mouse: [f32; 2],
     kemudi: bool,
     intip: bool,
+    sembur: bool,
     halus: [f32; 2],
     lihat: [f32; 2],
     aksi: Vec<Aksi>,
     gamepad: Masukan,
+    gamepad_ulti: bool,
     gamepad_lalu: u32,
 }
 
@@ -97,10 +127,12 @@ impl Default for Kendali {
             mouse: [0.0; 2],
             kemudi: false,
             intip: false,
+            sembur: false,
             halus: [0.0; 2],
             lihat: [0.0; 2],
             aksi: vec![],
             gamepad: Masukan::default(),
+            gamepad_ulti: false,
             gamepad_lalu: 0,
         }
     }
@@ -113,8 +145,8 @@ fn zona_mati(v: f32, mati: f32) -> f32 {
 impl Kendali {
     /// Mengembalikan benar bila tombol dipakai permainan, supaya halaman tidak ikut bergulir.
     pub fn kunci(&mut self, kode: &str, turun: bool, ulang: bool) -> bool {
-        const DIPAKAI: [&str; 18] = [
-            "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight", "KeyC", "KeyX", "KeyE", "KeyQ", "KeyT", "Escape", "KeyP",
+        const DIPAKAI: [&str; 26] = [
+            "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight", "KeyC", "KeyX", "KeyE", "KeyQ", "KeyT", "Escape", "KeyP", "KeyF", "KeyR", "KeyG", "Digit1", "Digit2", "Digit3", "Tab", "KeyM",
         ];
         if !DIPAKAI.contains(&kode) {
             return false;
@@ -132,6 +164,11 @@ impl Kendali {
             "KeyE" => self.aksi.push(Aksi::Darat),
             "KeyQ" => self.aksi.push(Aksi::Putar),
             "Escape" | "KeyP" => self.aksi.push(Aksi::Jeda),
+            "KeyR" => self.aksi.push(Aksi::Keahlian),
+            "Digit1" => self.aksi.push(Aksi::Ganti(0)),
+            "Digit2" => self.aksi.push(Aksi::Ganti(1)),
+            "Digit3" => self.aksi.push(Aksi::Ganti(2)),
+            "Tab" | "KeyM" => self.aksi.push(Aksi::Menu),
             "KeyT" => self.kemudi_mouse = !self.kemudi_mouse,
             _ => {}
         }
@@ -142,12 +179,17 @@ impl Kendali {
         self.ditekan.iter().any(|k| k == kode)
     }
 
-    /// Tombol mouse: 0 kiri untuk melihat sekeliling, 2 kanan untuk mengemudi.
+    /// Tombol mouse: 0 kiri menyembur, 1 tengah melihat sekeliling, 2 kanan mengemudi.
     pub fn mouse_tombol(&mut self, tombol: i16, turun: bool, x: f32, y: f32) {
         self.alat = Alat::PapanKetik;
         self.mouse = [x, y];
+        if turun && tombol == 0 && let Some(a @ (Aksi::Menu | Aksi::Ganti(_))) = self.terdekat(x, y, 1.0).and_then(Tombol::aksi) {
+            self.aksi.push(a);
+            return;
+        }
         match tombol {
-            0 => self.intip = turun,
+            0 => self.sembur = turun,
+            1 => self.intip = turun,
             2 => self.kemudi = turun,
             _ => {}
         }
@@ -174,11 +216,7 @@ impl Kendali {
         self.alat = Alat::Sentuh;
         self.jari_naik(id);
         let guna = if let Some(t) = self.terdekat(x, y, 1.28) {
-            match t {
-                Tombol::Darat => self.aksi.push(Aksi::Darat),
-                Tombol::Putar => self.aksi.push(Aksi::Putar),
-                _ => {}
-            }
+            self.aksi.extend(t.aksi());
             Guna::Tombol(t)
         } else if x < self.layar.0 * 0.46 && self.tongkat.is_none() {
             self.tongkat = Some(([x, y], [0.0; 2]));
@@ -246,16 +284,18 @@ impl Kendali {
         if tombol != 0 || (0..4).any(|i| s(i) != 0.0) {
             self.alat = Alat::Gamepad;
         }
-        for (i, a) in [(2, Aksi::Darat), (5, Aksi::Putar), (9, Aksi::Jeda)] {
+        for (i, a) in [(2, Aksi::Darat), (5, Aksi::Putar), (9, Aksi::Jeda), (4, Aksi::Keahlian), (8, Aksi::Menu), (14, Aksi::Ganti(0)), (12, Aksi::Ganti(1)), (15, Aksi::Ganti(2))] {
             if baru & (1 << i) != 0 {
                 self.aksi.push(a);
             }
         }
-        self.gamepad = Masukan { x: s(0), y: -s(1), lihat_x: s(2) * 2.4 * dt, lihat_y: s(3) * 1.6 * dt, kepak: b(0), tukik: b(1) || b(7), sembur: false, rem: b(6), belakang: b(4) };
+        self.gamepad = Masukan { x: s(0), y: -s(1), lihat_x: s(2) * 2.4 * dt, lihat_y: s(3) * 1.6 * dt, kepak: b(0), tukik: b(1), sembur: b(7), rem: b(6), belakang: b(11) };
+        self.gamepad_ulti = b(3);
     }
 
     pub fn gamepad_lepas(&mut self) {
         self.gamepad = Masukan::default();
+        self.gamepad_ulti = false;
         self.gamepad_lalu = 0;
     }
 
@@ -266,6 +306,8 @@ impl Kendali {
         self.tongkat = None;
         self.kemudi = false;
         self.intip = false;
+        self.sembur = false;
+        self.gamepad_ulti = false;
         self.halus = [0.0; 2];
         self.lihat = [0.0; 2];
         self.aksi.clear();
@@ -274,6 +316,11 @@ impl Kendali {
 
     pub fn aksi(&mut self) -> Vec<Aksi> {
         std::mem::take(&mut self.aksi)
+    }
+
+    /// Tombol pamungkas sedang ditahan.
+    pub fn ulti(&self) -> bool {
+        self.tahan("KeyG") || self.tombol_ditekan(Tombol::Ulti) || self.gamepad_ulti
     }
 
     pub fn ambil(&mut self, dt: f32, di_tanah: bool) -> Masukan {
@@ -311,7 +358,7 @@ impl Kendali {
             lihat_y: ly + g.lihat_y,
             kepak: self.tahan("Space") || self.tombol_ditekan(Tombol::Kepak) || g.kepak,
             tukik: self.tahan("ShiftLeft") || self.tahan("ShiftRight") || self.tombol_ditekan(Tombol::Tukik) || g.tukik,
-            sembur: false,
+            sembur: self.sembur || self.tahan("KeyF") || self.tombol_ditekan(Tombol::Sembur) || g.sembur,
             rem: self.tahan("KeyX") || g.rem,
             belakang: self.tahan("KeyC") || g.belakang,
         }

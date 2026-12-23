@@ -84,6 +84,15 @@ pub fn sb_maju(bingkai: u32) -> String {
     })
 }
 
+/// Perintah uji: `musuh:3`, `bos:0`, `ulti:5`, `pulau:2`, `naga:4`, `buka` atau isi `data-aksi` mana pun.
+#[wasm_bindgen]
+pub fn sb_uji(perintah: &str) -> String {
+    MAIN.with(|m| match m.borrow_mut().as_mut() {
+        Some(p) => p.uji(perintah),
+        None => "belum siap".into(),
+    })
+}
+
 /// Melewati bagian gambar tertentu, untuk mencari yang mahal.
 #[wasm_bindgen]
 pub fn sb_lewati(bagian: u32) {

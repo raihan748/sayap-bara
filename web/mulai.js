@@ -2,6 +2,7 @@
 import init, * as sb from './sb.js';
 
 const ASET = /*ASET*/{};
+const NANTI = /*NANTI*/{};
 const WASM = /*WASM*/[];
 const id = n => document.getElementById(n), akar = document.documentElement;
 const kabar = id('kabar'), batang = document.querySelector('.muat');
@@ -55,6 +56,25 @@ async function pasang(nama, blob) {
   if (nama.endsWith('.sbm')) sb.pasang_model(nama.slice(0, -4), new Uint8Array(await blob.arrayBuffer()));
   else sb.pasang_gambar(nama.slice(0, -5), await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
 }
+
+// naga baru: tubuhnya diunduh diam-diam, sementara itu ia memakai tubuh Bara
+window.addEventListener('sb-model', async e => {
+  for (const nama of [`${e.detail}_warna.webp`, `${e.detail}_tinggi.webp`, `${e.detail}.sbm`]) {
+    const a = NANTI[nama];
+    if (!a) continue;
+    try {
+      const r = await fetch(new URL(a[0], import.meta.url));
+      if (!r.ok) throw new Error(`${a[0]}: ${r.status}`);
+      await pasang(nama, await r.blob());
+    } catch (galat) { console.warn('Tubuh naga belum terunduh', galat); }
+  }
+});
+window.addEventListener('sb-ekspor', async e => {
+  const u = URL.createObjectURL(new Blob([e.detail], { type: 'application/json' }));
+  const t = document.createElement('a');
+  t.href = u; t.download = 'sayap-bara-simpanan.json'; t.click();
+  setTimeout(() => URL.revokeObjectURL(u), 1000);
+});
 
 async function mulai() {
   if (!document.createElement('canvas').getContext('webgl2')) {

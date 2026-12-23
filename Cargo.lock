@@ -141,8 +141,11 @@ dependencies = [
  "js-sys",
  "sb_dunia",
  "sb_gambar",
+ "sb_isi",
  "sb_kontrak",
  "sb_sim",
+ "sb_suara",
+ "sb_ui",
  "wasm-bindgen",
  "web-sys",
 ]
