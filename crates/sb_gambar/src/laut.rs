@@ -9,10 +9,14 @@ pub struct Laut {
     riak: glow::Texture,
 }
 
+fn program(gl: &Gl, pulau: u8) -> Result<Program, String> {
+    let fs = format!("#define PULAU {pulau}\n{}\n{}", include_str!("glsl/sinar.glsl"), include_str!("glsl/laut.frag"));
+    Program::baru(gl, "laut", include_str!("glsl/laut.vert"), &fs)
+}
+
 impl Laut {
     pub fn baru(gl: &Gl) -> Result<Self, String> {
-        let fs = format!("{}\n{}", include_str!("glsl/sinar.glsl"), include_str!("glsl/laut.frag"));
-        let prog = Program::baru(gl, "laut", include_str!("glsl/laut.vert"), &fs)?;
+        let prog = program(gl, 0)?;
         const S: u16 = 72;
         let mut titik = vec![[0.0f32; 2]];
         let mut idx: Vec<u16> = (0..S).flat_map(|i| [0, 1 + (i + 1) % S, 1 + i]).collect();
@@ -39,6 +43,11 @@ impl Laut {
         let n = crate::tekstur::SISI;
         let riak = tekstur(gl, Isi { w: n, h: n, dalam: glow::RGBA8, susun: glow::RGBA, jenis: glow::UNSIGNED_BYTE, data: Some(&crate::tekstur::riak()) }, Saring::Bertingkat, true)?;
         Ok(Self { prog, vao, indeks: idx.len() as i32, riak })
+    }
+
+    pub fn siapkan(&mut self, gl: &Gl, pulau: u8) -> Result<(), String> {
+        self.prog.ganti(gl, program(gl, pulau)?);
+        Ok(())
     }
 
     /// `jejak`: titik di bawah naga dan kuatnya sapuan sayap di air.

@@ -10,6 +10,7 @@ thread_local! {
 /// Dipanggil `web/mulai.js` setelah modul termuat.
 #[wasm_bindgen]
 pub fn mulai() -> Result<(), JsValue> {
+    std::panic::set_hook(Box::new(|i| web_sys::console::error_1(&i.to_string().into())));
     let p = Permainan::baru()?;
     MAIN.with(|m| *m.borrow_mut() = Some(p));
     putar();

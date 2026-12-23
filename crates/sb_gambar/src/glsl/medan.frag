@@ -16,7 +16,7 @@ void main(){
   vec2 uv=petaUV(vW.xz); vec3 rel=vW-uKam.xyz; float d=length(rel); vec3 rd=rel/d;
   vec4 nt=texture(uNormal,uv), b=texture(uBahan,uv);
   // di luar Arunika saluran sawah menandai es, lahar, atau retakan cahaya
-  int p=pulau(); float khusus=b.a; if(p!=0) b.a=0.0;
+  const int p=PULAU; float khusus=b.a; if(p!=0) b.a=0.0;
   vec3 n; n.xz=nt.xy*2.0-1.0; n.y=sqrt(max(1.0-dot(n.xz,n.xz),0.02));
   vec4 m=texture(uDerau,vW.xz/760.0), m2=texture(uDerau,vW.zx/143.0);
   float jauh=smoothstep(30.0,190.0,d);

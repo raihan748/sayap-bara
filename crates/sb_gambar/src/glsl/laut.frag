@@ -7,7 +7,7 @@ void main(){
   vec3 rel=vW-uKam.xyz; float d=length(rel); vec3 rd=rel/d; vec2 p=vW.xz; float t=uKam.w;
   vec2 n1=texture(uA,p/21.0+t*vec2(0.024,0.014)).yz-0.5, n2=texture(uA,p.yx/57.0-t*vec2(0.010,0.015)).yz-0.5, n3=texture(uA,p/290.0+t*0.003).yz-0.5;
   float dekat=1.0-smoothstep(120.0,1300.0,d);
-  int pl=pulau();
+  const int pl=PULAU;
   if(pl==5){ // Langit Mega: lautan awan, bukan air
     float a=texture(uDerau,p/820.0+t*vec2(0.0016,0.0009)).r*0.65+texture(uDerau,p.yx/230.0-t*0.0022).g*0.35;
     float gumpal=smoothstep(0.28,0.74,a+(n2.x+n3.y)*0.10), s=max(dot(rd,uCahaya.xyz),0.0);

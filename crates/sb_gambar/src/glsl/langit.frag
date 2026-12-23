@@ -3,7 +3,7 @@ float acak(vec3 p){ return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.5453)
 void main(){
   vec4 h=uBalik*vec4(vU*2.0-1.0,1.0,1.0); vec3 rd=normalize(h.xyz/h.w);
   vec3 c=langit(rd); float naik=max(rd.y,0.0), nt=uWarna.w, a=0.0;
-  int pl=pulau();
+  const int pl=PULAU;
   // bintang terakhir masih tinggal di atas saat fajar
   float bintang=max(nt,0.85*smoothstep(0.13,0.0,abs(uMatahari.y))*smoothstep(0.10,0.55,rd.y));
   if(bintang>0.02&&rd.y>0.0){

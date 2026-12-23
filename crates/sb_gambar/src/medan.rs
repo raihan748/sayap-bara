@@ -108,14 +108,18 @@ pub struct MedanGpu {
     pulau: Option<(Rentang, [glow::Texture; 4])>,
 }
 
+fn program(gl: &Gl, pulau: u8) -> Result<Program, String> {
+    let fs = format!(
+        "#define PULAU {pulau}\n#define RUMPUT {RUMPUT}.0\n#define BATU {BATU}.0\n#define TANAH {TANAH}.0\n#define HUTAN {HUTAN}.0\n#define SAWAH {SAWAH}.0\n{}\n{}",
+        include_str!("glsl/sinar.glsl"),
+        include_str!("glsl/medan.frag")
+    );
+    Program::baru(gl, "medan", include_str!("glsl/medan.vert"), &fs)
+}
+
 impl MedanGpu {
     pub fn baru(gl: &Gl) -> Result<Self, String> {
-        let fs = format!(
-            "#define RUMPUT {RUMPUT}.0\n#define BATU {BATU}.0\n#define TANAH {TANAH}.0\n#define HUTAN {HUTAN}.0\n#define SAWAH {SAWAH}.0\n{}\n{}",
-            include_str!("glsl/sinar.glsl"),
-            include_str!("glsl/medan.frag")
-        );
-        let prog = Program::baru(gl, "medan", include_str!("glsl/medan.vert"), &fs)?;
+        let prog = program(gl, 0)?;
         let titik: Vec<[u8; 4]> = (0..=P).flat_map(|j| (0..=P).map(move |i| [i as u8, j as u8, 0, 0])).collect();
         let mut idx: Vec<u16> = vec![];
         for j in 0..P {
@@ -136,6 +140,7 @@ impl MedanGpu {
     }
 
     pub fn siapkan(&mut self, gl: &Gl, p: &Pulau) -> Result<(), String> {
+        self.prog.ganti(gl, program(gl, p.nomor)?);
         let n1 = N + 1;
         let t = [
             tekstur(gl, Isi { w: n1, h: n1, dalam: glow::R32F, susun: glow::RED, jenis: glow::FLOAT, data: Some(bytemuck::cast_slice(&p.tinggi)) }, Saring::Dekat, false)?,

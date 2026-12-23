@@ -8,14 +8,11 @@ layout(std140) uniform Bingkai {
   vec4 uPijar;    // pijar matahari (layar), kabut lembah
   vec4 uAmbA;     // cahaya dari langit (linear), geser awan
   vec4 uAmbB;     // cahaya dari tanah (linear), dorongan laju
-  vec4 uMatahari; // arah matahari sebenarnya, 0
+  vec4 uMatahari; // arah matahari sebenarnya, nomor pulau
   vec4 uBulan;    // arah bulan, 0
   vec4 uLayar;    // lebar, tinggi, 1/lebar, 1/tinggi
 };
 const float PETA=4096.0;
-// pulau 0..6: Arunika, Gurun, Segara, Himawan, Geni, Mega, Arcapada
-int pulau(){ return int(clamp(uMatahari.w+0.5,0.0,6.0)); }
-const float TEBAL_UDARA[7]=float[7](1.0,1.15,0.85,0.8,1.5,0.9,1.1);
 
 vec3 langit(vec3 d){
   float h=max(d.y,0.0);
@@ -29,7 +26,7 @@ vec3 langit(vec3 d){
 vec3 kabut(vec3 c, vec3 r){
   float d=length(r); vec3 a=r/max(d,0.001);
   float y0=max(uKam.y,0.0), y1=max(uKam.y+r.y,0.0), dy=y1-y0;
-  float k=d*uCakra.w*TEBAL_UDARA[pulau()]*mix(1.0,0.5,clamp((y0+y1)/1300.0,0.0,1.0));
+  float k=d*uCakra.w*mix(1.0,0.5,clamp((y0+y1)/1300.0,0.0,1.0));
   float e0=exp(-y0/46.0), e1=exp(-y1/46.0);
   float lembah=abs(dy)>1.0 ? (e0-e1)*46.0/dy : e0;
   float f=1.0-exp(-k*sqrt(k)*1.15-d*lembah*uPijar.w);

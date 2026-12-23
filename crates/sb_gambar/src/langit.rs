@@ -2,6 +2,11 @@
 use crate::gl::*;
 use glow::HasContext;
 
+/// Shader dirakit khusus untuk satu pulau: tabel warna yang dibaca per piksel mahal di GPU kecil.
+fn program(gl: &Gl, pulau: u8) -> Result<Program, String> {
+    Program::baru(gl, "langit", SEGITIGA, &format!("#define PULAU {pulau}\n{}", include_str!("glsl/langit.frag")))
+}
+
 pub struct Langit {
     prog: Program,
     kosong: glow::VertexArray,
@@ -9,8 +14,13 @@ pub struct Langit {
 
 impl Langit {
     pub fn baru(gl: &Gl) -> Result<Self, String> {
-        Ok(Self { prog: Program::baru(gl, "langit", SEGITIGA, include_str!("glsl/langit.frag"))?, kosong: larik(gl)? })
+        Ok(Self { prog: program(gl, 0)?, kosong: larik(gl)? })
     }
+    pub fn siapkan(&mut self, gl: &Gl, pulau: u8) -> Result<(), String> {
+        self.prog.ganti(gl, program(gl, pulau)?);
+        Ok(())
+    }
+
     pub fn gambar(&self, gl: &Gl, hitung: &Hitung) {
         self.prog.pakai(gl);
         unsafe {

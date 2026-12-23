@@ -134,6 +134,8 @@ impl Pelukis {
     pub fn siapkan_pulau(&mut self, p: &Pulau) -> Result<(), String> {
         self.hutan.tanam(&p.pohon);
         self.desa.bangun(&p.rumah);
+        self.langit.siapkan(&self.gl, p.nomor)?;
+        self.laut.siapkan(&self.gl, p.nomor)?;
         self.medan.siapkan(&self.gl, p)
     }
 
@@ -199,7 +201,7 @@ impl Pelukis {
             cahaya: s.arah.extend(s.porsi).to_array(),
             warna: s.cahaya.extend(s.malam).to_array(),
             atas: s.atas.extend(if s.sore { 1.0 } else { 0.0 }).to_array(),
-            cakrawala: s.cakrawala.extend(1.0 / 2900.0).to_array(),
+            cakrawala: s.cakrawala.extend([1.0, 1.15, 0.85, 0.8, 1.5, 0.9, 1.1][a.pulau.min(6) as usize] / 2900.0).to_array(),
             pijar: s.pijar.extend(s.lembah * a.kabut).to_array(),
             amb_atas: s.amb_atas.extend(a.waktu * 5.0).to_array(),
             amb_bawah: s.amb_bawah.extend(self.laju).to_array(),

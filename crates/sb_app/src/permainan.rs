@@ -66,6 +66,8 @@ pub struct Permainan {
     waktu: f32,
     lalu: f64,
     diam: bool,
+    /// Kamera jurus dinaikkan sekian meter supaya bukit tidak menutupi adegan.
+    angkat: f32,
     laga: Laga,
     suara: Suara,
     ui: Ui,
@@ -120,6 +122,17 @@ fn detik() -> f64 {
     web_sys::window().and_then(|w| w.performance()).map_or(0.0, |p| p.now())
 }
 
+/// Berapa meter mata harus naik supaya garis pandang ke `tatap` bebas dari tanah.
+fn terhalang(p: &impl Medan, mata: Vec3, tatap: Vec3) -> f32 {
+    let mut perlu = 0.0f32;
+    for i in 3..=16 {
+        let t = i as f32 / 16.0;
+        let q = tatap.lerp(mata, t);
+        perlu = perlu.max((p.lantai(q.x, q.z, q.y).tinggi + 4.0 - q.y) / t);
+    }
+    perlu.min(260.0)
+}
+
 impl Permainan {
     pub fn baru() -> Result<Self, JsValue> {
         let w = web_sys::window().ok_or("bukan di browser")?;
@@ -166,6 +179,7 @@ impl Permainan {
             waktu: 0.0,
             lalu: 0.0,
             diam: false,
+            angkat: 0.0,
             laga,
             suara: Suara::default(),
             ui,
@@ -646,8 +660,12 @@ impl Permainan {
                 pita = [pita[0].max(0.75 * halus(6.0, 0.0, a.lama)), 1.6 + halus(3.0, 0.0, a.lama)];
             }
             if let Some((mata, tatap, kuat)) = self.laga.kamera() {
-                let dasar = if let Tahap::Main(p) = &self.tahap { p.lantai(mata.x, mata.z, mata.y).tinggi } else { 0.0 };
-                (kam, lihat, fov) = k.sambung(Vec3::new(mata.x, mata.y.max(dasar + 3.0), mata.z), tatap, 1.05, 1.0 - kuat.min(1.0));
+                let buta = if let Tahap::Main(p) = &self.tahap { terhalang(p.as_ref(), mata, tatap) } else { 0.0 };
+                // naik cepat saat terhalang, turun pelan supaya bidikan tidak berkedut
+                self.angkat += (buta - self.angkat) * (1.0 - (-dt * if buta > self.angkat { 14.0 } else { 1.5 }).exp());
+                (kam, lihat, fov) = k.sambung(mata + Vec3::Y * self.angkat.max(buta * 0.8), tatap, 1.05, 1.0 - kuat.min(1.0));
+            } else {
+                self.angkat = 0.0;
             }
             self.vp = glam::camera::rh::proj::opengl::perspective(fov, self.pelukis.aspek(), 0.6, 14_000.0) * lihat;
             self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam, fov, laju: n.laju, sapu: n.sapu, naga: Some(&self.laga.tampil(naga)), naga_lain: &self.laga.keluar.naga, gambar: &self.laga.keluar.gambar, pulau, pelita, pita, kabut, tirai: [0.0; 4] });
@@ -687,6 +705,11 @@ impl Permainan {
             "bos" => self.laga.tempur.munculkan_bos(n, depan + self.naga.depan * 120.0, 1),
             "ulti" => self.dengan_laga(|g, l| g.uji_ulti(n, l)),
             "pulau" => self.pindah_pulau(n.min(6)),
+            // terbang lagi dari desa, waktu berjalan
+            "desa" => {
+                self.diam = false;
+                self.pindah("desa");
+            }
             "naga" => {
                 self.laga.uji_naga(n);
                 self.turuti();

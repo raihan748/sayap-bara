@@ -587,6 +587,10 @@ mod uji {
             Self { naga, laga, pulau, t: 0.0, pindah: None, paling_banyak: 0, kejar: (String::new(), 0.0) }
         }
 
+        fn uji(&mut self, f: impl Fn(&mut Laga, &Lingkup)) {
+            f(&mut self.laga, &Lingkup { naga: &self.naga, bidik: self.naga.depan, medan: &self.pulau, pulau: self.pulau.nomor, detik_dinding: 1.8e9, hari: 20_833 });
+        }
+
         fn langkah(&mut self) {
             self.t += DT;
             let sini = self.naga.pos;
@@ -656,6 +660,30 @@ mod uji {
         }
         println!("tamat pada menit {:.0}, {} naga, paling banyak {} perintah gambar\nmisi:menit {}", r.t / 60.0, r.laga.simpan().naga.len(), r.paling_banyak, catatan.join(" "));
         assert!(r.paling_banyak < 1000);
+    }
+
+    /// Semua jurus sampai tuntas, dengan dan tanpa lawan, di tujuh pulau.
+    #[test]
+    fn semua_jurus_sampai_tuntas() {
+        for p in 0..7 {
+            let mut r = Robot::baru(p, Simpanan::default());
+            for id in 0..sb_isi::ULTI.len() as u8 {
+                for lawan in [false, true] {
+                    if lawan {
+                        for j in 0..4 {
+                            r.uji(|laga, l| laga.uji_musuh(j, l.naga.pos + l.naga.depan * 120.0 + Vec3::X * j as f32 * 15.0, l.pulau));
+                        }
+                    }
+                    r.uji(|laga, l| laga.uji_ulti(id, l));
+                    for _ in 0..(14.0 / DT) as u32 {
+                        r.langkah();
+                        if !r.laga.sedang_ulti() {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

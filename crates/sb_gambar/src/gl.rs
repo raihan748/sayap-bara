@@ -78,6 +78,12 @@ pub struct Program {
 }
 
 impl Program {
+    /// Ganti isi program, misalnya setelah pindah pulau.
+    pub fn ganti(&mut self, gl: &Gl, baru: Self) {
+        unsafe { gl.delete_program(self.id) };
+        *self = baru;
+    }
+
     pub fn baru(gl: &Gl, nama: &str, vs: &str, fs: &str) -> Result<Self, String> {
         unsafe {
             let id = gl.create_program()?;
