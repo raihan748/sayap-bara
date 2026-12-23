@@ -146,8 +146,8 @@ impl SosokGpu {
     pub fn pasang(&mut self, gl: &Gl, nama: &str, m: &Model) -> Result<(), String> {
         let (awal, daftar): (usize, &[&str]) = if nama == "benda" { (0, &Benda::NAMA) } else { (BENDA, &Sosok::NAMA) };
         for ((n, jala), jari) in daftar.iter().zip(self.jala.iter_mut().skip(awal)).zip(self.jari.iter_mut().skip(awal)) {
-            // Wulan dan Raka hanya ada di berkas benda
-            if awal > 0 && matches!(*n, "wulan" | "raka") {
+            // Wulan dan Raka hanya ada di berkas benda, Sang Gerhana hanya sebagai tokoh bertulang
+            if awal > 0 && matches!(*n, "wulan" | "raka" | "gerhana") {
                 continue;
             }
             let j = m.cari(n)?;

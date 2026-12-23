@@ -255,6 +255,8 @@ impl Permainan {
         }
         // halaman mengunduh tubuh naga baru saat pertama kali diperlukan
         let bos = sb_isi::BOS.get(self.nomor_pulau() as usize).and_then(|b| if let sb_kontrak::isi::WujudBos::Sosok(s) = b.wujud { sb_kontrak::tampil::Sosok::NAMA.get(s as usize).copied() } else { None });
+        // Arcapada punya dua bos: Raka memakai tubuh naga, sesudahnya Sang Gerhana
+        let bos = bos.or((self.nomor_pulau() == 6).then_some("gerhana"));
         let perlu = self.laga.simpan().formasi.iter().flatten().copied().chain(self.laga.keluar.naga.iter().map(|n| n.id));
         for n in perlu.map(|id| sb_isi::naga(id).tubuh.model()).chain(self.pelukis.tokoh_perlu()).chain(bos).collect::<Vec<_>>() {
             if !self.diminta.contains(&n) {

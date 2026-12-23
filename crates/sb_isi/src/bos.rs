@@ -49,7 +49,7 @@ pub static BOS: &[DataBos] = &[
         b(&[SinarSapu, Panggil, Terjang], 2.7, "Lentera tidak menyelamatkan siapa pun!"),
         b(&[Cincin, Terjang, HujanPeluru, SinarSapu], 2.4, "Kenapa kau tidak membenciku?"),
     ]),
-    bos("Sang Gerhana", "Lapar yang menelan cahaya", Unsur::Bayangan, 6300.0, 15.0, 32.0, true, WujudBos::Bola, [
+    bos("Sang Gerhana", "Lapar yang menelan cahaya", Unsur::Bayangan, 6300.0, 15.0, 32.0, true, WujudBos::Sosok(Sosok::Gerhana), [
         b(&[HujanPeluru, Hisap, Panggil], 3.3, "Ia lapar sejak sebelum ada pagi."),
         b(&[Cincin, SinarSapu, Sulur, Hisap], 3.0, "Beri ia cahaya, jangan amarah."),
         b(&[Nyanyian, SinarSapu, Cincin, HujanPeluru], 2.7, "Di dalam gelap itu, sesuatu mulai hangat."),

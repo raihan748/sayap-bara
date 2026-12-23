@@ -19,6 +19,7 @@ use crate::vfx::Vfx;
 use glam::{Mat4, Vec3, Vec4};
 use glow::HasContext;
 use sb_dunia::Pulau;
+use sb_kontrak::tampil::{Bola, Sosok};
 use sb_kontrak::{Gambar, NagaTampil};
 use sb_kontrak::hitung::{halus, redam};
 
@@ -201,6 +202,15 @@ impl Pelukis {
         let mut semua = a.gambar.to_vec();
         if self.mutu != Mutu::Rendah && self.lewati & 128 == 0 {
             self.desa.asap(a.kam, a.waktu, &mut semua);
+        }
+        // selama model Sang Gerhana diunduh, ia tampil sebagai bola gelap
+        if !self.tokoh.siap(Sosok::Gerhana) {
+            for g in &mut semua {
+                if let Gambar::Sosok { jenis: Sosok::Gerhana, pos, skala, warna, nyala, .. } = *g {
+                    self.tokoh.minta(Sosok::Gerhana);
+                    *g = Gambar::Bola { jenis: Bola::Gerhana, pos, jari: skala, warna, nyala };
+                }
+            }
         }
         let a = &Adegan { gambar: &semua, ..*a };
         self.hitung.nol();

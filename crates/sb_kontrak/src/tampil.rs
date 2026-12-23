@@ -97,15 +97,17 @@ pub enum Sosok {
     Wulan,
     /// Raka kecil dengan lentera terangkat.
     Raka,
+    /// Sang Gerhana: kepala Kala Rahu berambut korona, dua tangan melayang.
+    Gerhana,
 }
 
 impl Sosok {
-    pub const NAMA: [&'static str; 19] = [
+    pub const NAMA: [&'static str; 20] = [
         "bayang", "kembar", "pelontar", "perisai", "penyelam", "pengikat", "penyanyi", "cermin", "penelan", "ranjau", "ubur", "topeng", "pariinduk",
-        "akarmurka", "watumurka", "penelankapal", "kidungbeku", "wulan", "raka",
+        "akarmurka", "watumurka", "penelankapal", "kidungbeku", "wulan", "raka", "gerhana",
     ];
 
-    /// Nomor urut di antara yang bertulang dan punya rekaman gerak: empat bos, Wulan, Raka.
+    /// Nomor urut di antara yang bertulang dan punya rekaman gerak: empat bos, Wulan, Raka, Sang Gerhana.
     /// Bagi mereka `fase` adalah detik.
     pub fn bertulang(self) -> Option<usize> {
         (self as usize).checked_sub(Sosok::AkarMurka as usize)
@@ -127,7 +129,7 @@ pub enum Gambar {
     Ombak { pos: Vec3, arah: Vec3, lebar: f32, tinggi: f32, warna: [f32; 4] },
     Benda { jenis: Benda, pos: Vec3, putaran: Quat, skala: Vec3, warna: [f32; 4], nyala: f32 },
     /// `fase` menggerakkan kepak dan ayun, `luka` 0..1 kilat putih saat terkena.
-    /// `aksi`: 0 diam, 1 menyerang atau mengangkat lentera, 2 meraung atau memanggil; lalu porsinya 0..1.
+    /// `aksi`: 0 diam, 1 menyerang atau mengangkat lentera, 2 meraung atau memanggil, 3 kenyang (hanya Sang Gerhana); lalu porsinya 0..1.
     Sosok { jenis: Sosok, pos: Vec3, putaran: Quat, skala: f32, fase: f32, luka: f32, warna: [f32; 4], nyala: f32, aksi: [f32; 2] },
     /// Lepaskan butir baru sekarang; penggambar yang menggerakkannya sampai mati.
     Butir { jenis: Papan, pos: Vec3, laju: Vec3, sebar: f32, jumlah: u16, umur: f32, besar: f32, jatuh: f32, warna: [f32; 4], nyala: f32 },

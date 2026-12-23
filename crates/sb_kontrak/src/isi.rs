@@ -181,8 +181,6 @@ pub enum WujudBos {
     Sosok(Sosok),
     /// Digambar sebagai naga bernomor ini, berwarna gelap dan lebih besar.
     Naga(u8),
-    /// Bola gerhana.
-    Bola,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]

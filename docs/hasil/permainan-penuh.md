@@ -32,7 +32,17 @@ Empat bos (Akar Murka, Watu Murka, Penelan Kapal, Kidung Beku), Raka, Nenek Wula
 - Model baru diunduh saat pertama diperlukan. Selama belum tiba, permainan memakai bentuk lama.
 - HP dan perangkat bermemori kecil memakai tekstur setengah ukuran.
 
-Geni Ulo, Kala Gelap, dan Raka bertarung sebagai naga, jadi memakai tubuh naga dari Blender yang sudah ada. Sang Gerhana tetap bola gelap yang digambar shader.
+Geni Ulo, Kala Gelap, dan Raka bertarung sebagai naga, jadi memakai tubuh naga dari Blender yang sudah ada.
+
+### Sang Gerhana
+
+![Sang Gerhana menelan matahari, diberi makan cahaya, lalu terpejam sesudah kenyang](gambar/gerhana.jpg)
+
+Bos terakhir dulu hanya bola gelap. Sekarang ia berwujud Kala Rahu, raksasa penelan matahari dalam cerita Jawa dan Bali: kepala kala seperti di gerbang candi, mahkota emas, rambut korona, dan dua tangan yang melayang. Bentuk, tekstur, 37 tulang, dan empat rekaman geraknya dibuat oleh `alat/blender/gerhana.py`.
+
+- Ia dikalahkan dengan dikenyangkan. Makin banyak cahaya yang masuk, warnanya makin hangat dan terang.
+- Sesudah kenyang ia memejamkan mata, turun pelan, lalu memudar. Ia tidak meledak.
+- Selama modelnya diunduh, ia tampil sebagai bola gelap yang lama.
 
 ## Diuji
 

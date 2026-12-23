@@ -11,20 +11,30 @@ use sb_kontrak::Gambar;
 use sb_kontrak::hitung::redam;
 use sb_kontrak::tampil::Sosok;
 
-const BANYAK: usize = 7;
+const BANYAK: usize = 8;
 const PENUNGGANG: usize = 6;
+const GERHANA: usize = 7;
 /// Satuan pahatan penunggang dalam meter naga.
 const BESAR: f32 = 2.2;
-pub const NAMA: [&str; BANYAK] = ["akarmurka", "watumurka", "penelankapal", "kidungbeku", "wulan", "raka", "penunggang"];
+pub const NAMA: [&str; BANYAK] = ["akarmurka", "watumurka", "penelankapal", "kidungbeku", "wulan", "raka", "penunggang", "gerhana"];
 /// Kaki bos darat diangkat supaya menapak pada jarak yang dipakai simulasi (0,8 jari-jari).
-const ANGKAT: [f32; BANYAK] = [0.18, 0.30, 0.0, 0.0, 0.0, 0.0, 0.0];
+const ANGKAT: [f32; BANYAK] = [0.18, 0.30, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 /// Lentera di tangan atau remang di depan tokoh: letak di model dan kuatnya.
-const LAMPU: [[f32; 4]; BANYAK] = [[0.0; 4], [0.0; 4], [0.0; 4], [0.0; 4], [-0.25, 0.85, 0.75, 0.75], [0.19, 0.70, 0.24, 0.95], [0.0, 0.30, 0.22, 0.30]];
+const LAMPU: [[f32; 4]; BANYAK] = [[0.0; 4], [0.0; 4], [0.0; 4], [0.0; 4], [-0.25, 0.85, 0.75, 0.75], [0.19, 0.70, 0.24, 0.95], [0.0, 0.30, 0.22, 0.30], [0.0, -0.42, 0.95, 0.45]];
 /// Kekuatan rona dari permainan; tokoh manusia tidak diwarnai ulang.
 const RONA: f32 = 0.45;
 
 fn nomor(nama: &str) -> Result<usize, String> {
     NAMA.iter().position(|n| *n == nama).ok_or_else(|| format!("tokoh {nama} tidak dikenal"))
+}
+
+/// Tempat tokoh di `NAMA`; penunggang menyela di antara Raka dan Sang Gerhana karena ia bukan sosok lepas.
+fn letak(s: Sosok) -> Option<usize> {
+    if s == Sosok::Gerhana { Some(GERHANA) } else { s.bertulang() }
+}
+
+fn manusia(i: usize) -> bool {
+    (4..=PENUNGGANG).contains(&i)
 }
 
 pub fn milik(nama: &str) -> bool {
@@ -171,11 +181,18 @@ impl TokohGpu {
 
     /// Sosok ini digambar di sini; kalau tidak, pakai jaring cadangan di `sosok.rs`.
     pub fn siap(&self, s: Sosok) -> bool {
-        s.bertulang().and_then(|i| self.aset.get(i)).is_some_and(Aset::siap)
+        letak(s).and_then(|i| self.aset.get(i)).is_some_and(Aset::siap)
     }
 
     pub fn perlu(&self) -> impl Iterator<Item = &'static str> + '_ {
         NAMA.iter().zip(self.perlu).filter(|(_, p)| *p).map(|(n, _)| *n)
+    }
+
+    /// Catat bahwa sosok ini diperlukan walau belum bisa digambar.
+    pub fn minta(&mut self, s: Sosok) {
+        if let Some(p) = letak(s).and_then(|i| self.perlu.get_mut(i)) {
+            *p = true;
+        }
     }
 
     /// Hitung pose semua tokoh yang terlihat pada bingkai ini.
@@ -184,7 +201,7 @@ impl TokohGpu {
         let pandang = Pandang::baru(a.lihat, a.fov);
         for g in a.gambar {
             let Gambar::Sosok { jenis, pos, putaran, skala, fase, luka, warna, nyala, aksi } = *g else { continue };
-            let Some(i) = jenis.bertulang() else { continue };
+            let Some(i) = letak(jenis) else { continue };
             self.perlu[i] = true;
             let Some((_, tulang, klip)) = self.aset[i].model.as_ref().filter(|_| self.aset[i].siap()) else { continue };
             if !(skala > 1e-4 && warna[3] > 0.0 && pos.is_finite() && skala.is_finite() && putaran.is_finite() && pandang.kena(pos, skala * 2.3)) {
@@ -199,7 +216,7 @@ impl TokohGpu {
                 let p = Vec3::new(x, y, z).extend(1.0);
                 lampu = Vec3::from([0, 1, 2].map(|k| glam::Vec4::from(t[j * 3 + k]).dot(p)));
             }
-            let manusia = i >= 4;
+            let manusia = manusia(i);
             let terang = warna[0].max(warna[1]).max(warna[2]).max(1e-3);
             let rona = [0, 1, 2].map(|k| if manusia { 1.0 } else { 1.0 + (warna[k] / terang - 1.0) * RONA });
             self.ada.push(Tampil { i, pos, skala, rona: [rona[0], rona[1], rona[2], warna[3]], keadaan: [nyala.clamp(0.0, 1.0), luka.clamp(0.0, 1.0), if manusia { 1.0 } else { 0.0 }, skala], lampu: [lampu.x, lampu.y, lampu.z, kuat], tulang: t });
@@ -253,7 +270,7 @@ impl TokohGpu {
         if d > t.skala * 14.0 || naga.is_some_and(|n| n < 30.0 && n < d * 3.0) {
             return None;
         }
-        let (tengah, cakup) = if t.i >= 4 { (0.45, 1.15) } else { (0.15, 1.9) };
+        let (tengah, cakup) = if manusia(t.i) { (0.45, 1.15) } else { (0.15, 1.9) };
         Some(Naga::cahaya(t.pos + Vec3::Y * tengah * t.skala, arah, cakup * t.skala, t.skala * 3.0 + 3.0, t.skala * 9.0 + 12.0))
     }
 

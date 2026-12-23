@@ -1,6 +1,6 @@
 use glam::Vec3;
 use sb_kontrak::isi::*;
-use sb_kontrak::tampil::Gambar;
+use sb_kontrak::tampil::{Gambar, Sosok};
 use sb_kontrak::tempur::*;
 use sb_kontrak::{Acak, Medan, Unsur};
 use sb_sim::Tempur;
@@ -185,7 +185,7 @@ fn lima_menit_acak_tanpa_nan() {
 
 #[test]
 fn bos_bertulang_meraung_saat_muncul_lalu_menyerang_dengan_gerak_utuh() {
-    for id in 0..4 {
+    for id in [0, 1, 2, 3, 7] {
         let mut t = regu();
         t.munculkan_bos(id, DIAM + Vec3::new(0.0, 10.0, 70.0), 1);
         let (mut catatan, mut serangan) = (vec![], 0);
@@ -208,4 +208,31 @@ fn bos_bertulang_meraung_saat_muncul_lalu_menyerang_dengan_gerak_utuh() {
         }
         assert!(serangan >= 2, "bos {id} hanya menyerang {serangan} kali dalam 40 detik");
     }
+}
+
+/// Sang Gerhana tidak mati: sesudah kenyang ia memejamkan mata, turun pelan, lalu memudar.
+#[test]
+fn sang_gerhana_makin_terang_lalu_tertidur() {
+    let mut t = regu();
+    t.munculkan_bos(7, DIAM + Vec3::new(0.0, 10.0, 70.0), 1);
+    let (mut nyala, mut tidur) = (vec![], vec![]);
+    for f in 0..60 * 400 {
+        let b = bidik_ke(&t, true);
+        let k = langkah(&mut t, f as f32 * DT, b, MasukanTempur { sembur: true, ..Default::default() }, true);
+        for g in &k.gambar {
+            if let Gambar::Sosok { jenis: Sosok::Gerhana, pos, warna, luka, nyala: n, aksi, .. } = g {
+                if aksi[0] == 3.0 { tidur.push((aksi[1], warna[3], pos.y)) } else { nyala.push(n - luka * 0.3) }
+            }
+        }
+        if !tidur.is_empty() && !k.gambar.iter().any(|g| matches!(g, Gambar::Sosok { jenis: Sosok::Gerhana, .. })) {
+            break;
+        }
+    }
+    // tanpa kilat luka, cahayanya hanya mengikuti seberapa kenyang ia
+    let akhir = nyala[nyala.len() * 9 / 10..].iter().copied().fold(0.0, f32::max);
+    assert!(nyala[0] < 0.40 && akhir > 0.6, "cahayanya {} -> {akhir}", nyala[0]);
+    assert!((400..=425).contains(&tidur.len()), "tidurnya {} bingkai", tidur.len());
+    assert!(tidur.windows(2).all(|w| w[1].0 >= w[0].0 && w[1].1 <= w[0].1 && w[1].2 <= w[0].2), "tidurnya tidak mulus");
+    let akhir = tidur.last().unwrap();
+    assert!(akhir.0 == 0.6 && akhir.1 < 0.05, "belum terpejam atau belum pudar: {akhir:?}");
 }

@@ -1,10 +1,10 @@
 //! Kerusakan, delapan reaksi unsur, dan rupa sesaat yang menyertainya.
 use super::{Dunia, arah_acak, bunyi, butir, warna};
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use sb_kontrak::Unsur;
 use sb_kontrak::bunyi::Bunyi;
-use sb_kontrak::isi::JenisMusuh;
-use sb_kontrak::tampil::{Gambar, Papan, Sinar};
+use sb_kontrak::isi::{JenisMusuh, WujudBos};
+use sb_kontrak::tampil::{Gambar, Papan, Sinar, Sosok};
 use sb_kontrak::tempur::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -40,6 +40,8 @@ enum Rupa {
     Mandala,
     Cincin,
     Sinar,
+    /// Sang Gerhana yang kenyang: memejamkan mata, turun pelan, lalu memudar.
+    Tidur,
 }
 
 pub(crate) struct Efek {
@@ -62,6 +64,9 @@ impl Efek {
     pub fn sinar(unsur: Unsur, pos: Vec3, ke: Vec3, tebal: f32, umur: f32) -> Self {
         Self { rupa: Rupa::Sinar, ke, ..Self::mandala(unsur, pos, tebal, umur) }
     }
+    pub fn tidur(pos: Vec3, arah: Vec3, jari: f32) -> Self {
+        Self { rupa: Rupa::Tidur, ke: arah, ..Self::mandala(Unsur::Cahaya, pos, jari, 7.0) }
+    }
 }
 
 impl Dunia {
@@ -76,6 +81,17 @@ impl Dunia {
             keluar.gambar.push(match e.rupa {
                 Rupa::Mandala => Gambar::Mandala { motif: e.unsur as u8, pos: e.pos, normal: Vec3::Y, jari: e.jari * (0.5 + 0.5 * p), putar: e.t, buka: (p * 2.5).min(1.0), warna: w },
                 Rupa::Cincin => Gambar::Cincin { pos: e.pos, normal: Vec3::Y, jari: e.jari * p.sqrt(), tebal: 1.2, warna: w },
+                Rupa::Tidur => Gambar::Sosok {
+                    jenis: Sosok::Gerhana,
+                    pos: e.pos - Vec3::Y * e.jari * 0.7 * p * p,
+                    putaran: Quat::from_rotation_y(e.ke.x.atan2(e.ke.z)),
+                    skala: e.jari,
+                    fase: e.t,
+                    luka: 0.0,
+                    warna: [1.0, 0.92, 0.70, ((1.0 - p) * 3.0).min(1.0)],
+                    nyala: 1.0 - 0.5 * p,
+                    aksi: [3.0, (e.t / 5.0).min(0.6)],
+                },
                 Rupa::Sinar => {
                     let jenis = if e.unsur == Unsur::Petir { Sinar::Petir } else { Sinar::Cahaya };
                     Gambar::Sinar { jenis, dari: e.pos, ke: e.ke, tebal: e.jari * (1.0 - p * 0.6), warna: w, benih: (e.t * 30.0) as u32 }
@@ -159,7 +175,7 @@ impl Dunia {
     pub fn habisi(&mut self, nomor: u32, keluar: &mut Keluaran) {
         let Some(m) = self.musuh.iter_mut().find(|m| m.nomor == nomor && m.hidup) else { return };
         m.hidup = false;
-        let (pos, unsur, jari, jenis, xp) = (m.pos, m.unsur(), m.jari, m.jenis, m.xp);
+        let (pos, arah, unsur, jari, jenis, xp) = (m.pos, m.arah, m.unsur(), m.jari, m.jenis, m.xp);
         if m.angka >= 0.5 {
             keluar.kejadian.push(KejadianTempur::Angka { pos, nilai: m.angka, kuat: m.angka_kuat });
         }
@@ -182,6 +198,9 @@ impl Dunia {
                         butir(keluar, Papan::Bintang, pos, arah_acak(&mut self.acak) * 25.0, 15.0, 12, 2.0, 2.4, 2.0, warna(u, 1.0));
                     }
                     self.efek.push(Efek::mandala(Unsur::Cahaya, pos, jari * 4.0, 2.0));
+                    if sb_isi::bos(b.id).wujud == WujudBos::Sosok(Sosok::Gerhana) {
+                        self.efek.push(Efek::tidur(pos, arah, jari));
+                    }
                 }
                 self.peluru.clear();
             }

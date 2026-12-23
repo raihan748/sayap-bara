@@ -5,9 +5,9 @@ use super::reaksi::Efek;
 use super::{Dunia, bunyi, butir, warna};
 use glam::{Quat, Vec3};
 use sb_kontrak::isi::{JenisMusuh, SeranganBos, WujudBos};
-use sb_kontrak::tampil::{Bola, Gambar, NagaTampil, Papan, Sinar};
+use sb_kontrak::tampil::{Bola, Gambar, NagaTampil, Papan, Sinar, Sosok};
 use sb_kontrak::tempur::*;
-use sb_kontrak::{Bunyi, KeadaanNaga, PoseNaga, Unsur};
+use sb_kontrak::{Bunyi, KeadaanNaga, PoseNaga};
 
 const ARENA: f32 = 220.0;
 const TANDA: f32 = 1.1;
@@ -137,8 +137,10 @@ impl Dunia {
         match b.serangan {
             None => {
                 if m.lemah {
-                    let pos = m.pos + m.arah * m.jari;
-                    keluar.gambar.push(Gambar::Bola { jenis: Bola::Surya, pos, jari: 2.5 + (k.waktu * 6.0).sin() * 0.4, warna: [1.0, 0.85, 0.4, 0.9], nyala: 1.0 });
+                    // Sang Gerhana diberi makan lewat mulutnya
+                    let (maju, turun, besar) = if b.id == 7 { (0.72, 0.42, 4.0) } else { (1.0, 0.0, 2.5) };
+                    let pos = m.pos + (m.arah * maju - Vec3::Y * turun) * m.jari;
+                    keluar.gambar.push(Gambar::Bola { jenis: Bola::Surya, pos, jari: besar + (k.waktu * 6.0).sin() * 0.4, warna: [1.0, 0.85, 0.4, 0.9], nyala: 1.0 });
                 }
                 if b.t >= data.jeda.max(1.0) && ke.length() < ARENA * 1.5 {
                     if let Some(&sr) = data.serangan.get(b.urut % data.serangan.len().max(1)) {
@@ -297,7 +299,14 @@ fn gambar_bos(b: &Bos, m: &Musuh, k: &KonteksTempur, keluar: &mut Keluaran) {
     let badan = [0.2 + r * 0.3, 0.16 + g * 0.3, 0.32 + bb * 0.3, 1.0];
     match d.wujud {
         WujudBos::Sosok(jenis) => {
-            keluar.gambar.push(Gambar::Sosok { jenis, pos: m.pos, putaran, skala: m.jari, fase: k.waktu, luka: m.luka, warna: badan, nyala: 0.55 + m.luka * 0.3, aksi: b.aksi });
+            // Sang Gerhana dikenyangkan cahaya: dari ungu dingin menjadi hangat dan terang seiring "nyawanya" turun.
+            let lapar = jenis == Sosok::Gerhana;
+            let isi = if lapar { 1.0 - porsi } else { 0.0 };
+            let (rona, nyala) = if lapar { ([0.62 + 0.38 * isi, 0.50 + 0.40 * isi, 1.0 - 0.35 * isi, 1.0], 0.35 + 0.65 * isi) } else { (badan, 0.55) };
+            if lapar {
+                keluar.gambar.push(Gambar::Papan { jenis: Papan::Cahaya, pos: m.pos - m.arah * m.jari * 0.5, jari: m.jari * (2.0 + 0.8 * isi), putar: k.waktu * 0.2, warna: [1.0, 0.50 + 0.28 * isi, 0.24 + 0.2 * isi, 0.22 + 0.34 * isi], nyala: 0.3 + 0.7 * isi });
+            }
+            keluar.gambar.push(Gambar::Sosok { jenis, pos: m.pos, putaran, skala: m.jari, fase: k.waktu, luka: m.luka, warna: rona, nyala: (nyala + m.luka * 0.3).min(1.0), aksi: b.aksi });
             keluar.gambar.push(Gambar::Mandala { motif: d.unsur as u8, pos: m.pos - m.arah * m.jari * 0.6, normal: m.arah, jari: m.jari * 1.5, putar: k.waktu * 0.3, buka: 1.0, warna: warna(d.unsur, 0.3) });
         }
         WujudBos::Naga(id) => {
@@ -305,18 +314,6 @@ fn gambar_bos(b: &Bos, m: &Musuh, k: &KonteksTempur, keluar: &mut Keluaran) {
             let keadaan = KeadaanNaga { pos: m.pos, putaran, kecepatan: m.vel, pose, daya: 1.0 - porsi };
             keluar.naga.push(NagaTampil { id, keadaan, skala: (d.jari / 6.0).clamp(1.5, 4.5), tahap: 2, corak: 0, hantu: 0.0, gelap: 1.0 });
             keluar.gambar.push(Gambar::Papan { jenis: Papan::Cahaya, pos: m.pos, jari: m.jari * 1.3, putar: 0.0, warna: warna(d.unsur, 0.2 + m.luka * 0.3), nyala: 0.6 });
-        }
-        WujudBos::Bola => {
-            // Sang Gerhana dikenyangkan cahaya: makin terang seiring "nyawanya" turun.
-            let t = 1.0 - porsi;
-            let w = [0.14 + 0.86 * t, 0.08 + 0.8 * t, 0.3 + 0.35 * t, 1.0];
-            keluar.gambar.push(Gambar::Bola { jenis: Bola::Gerhana, pos: m.pos, jari: m.jari, warna: w, nyala: 0.25 + 0.75 * t + m.luka * 0.15 });
-            keluar.gambar.push(Gambar::Papan { jenis: Papan::Cahaya, pos: m.pos, jari: m.jari * (1.4 + t), putar: k.waktu * 0.2, warna: [1.0, 0.8, 0.45, 0.15 + 0.5 * t], nyala: t });
-            for i in 0..8 {
-                let a = k.waktu * 0.5 + i as f32 * 0.785;
-                let arah = Quat::from_rotation_y(a) * Vec3::new(1.0, (a * 2.0).sin() * 0.4, 0.0).normalize_or(Vec3::X);
-                keluar.gambar.push(Gambar::Sinar { jenis: Sinar::Benang, dari: m.pos + arah * m.jari, ke: m.pos + arah * m.jari * (1.3 + t), tebal: 0.7, warna: warna(Unsur::Cahaya, 0.3 + 0.6 * t), benih: i });
-            }
         }
     }
 }
