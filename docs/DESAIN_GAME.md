@@ -229,6 +229,25 @@ Dunia bergaya lukisan hangat dengan bayangan panjang. Tenaga naga digambar sebag
 | Cahaya meluber | HDR 5 tingkat | Topeng cahaya di kanal alfa, 3–4 tingkat mulai dari seperempat resolusi | Jauh lebih murah |
 | Antarmuka | Rapi, umum | Bingkai motif sesuai naga aktif, ikon digambar sendiri, dua huruf referensi dihosting sendiri | Tidak ada |
 
+### Kesan pertama: "Seribu Pelita di Fajar"
+
+Permintaan Anda: detik pertama harus terasa **indah dan magis**. Pembukanya memakai motif inti cerita, yaitu lentera yang dinyalakan supaya seseorang dijemput pulang.
+
+| Detik | Yang dilihat pemain | Yang membuatnya magis |
+|---|---|---|
+| Memuat | Langit malam berangsur fajar. Huruf "Sayap Bara" terbakar terisi dari kiri ke kanan | Menunggu pun menjadi tontonan, tanpa bilah muat biasa |
+| 0–2 | Siluet gunung di atas lautan kabut, bintang terakhir masih menyala | Dari layar muat langsung menyatu, tidak ada kedipan |
+| 2–6 | Ratusan pelita naik dari laut. Bara muncul di antaranya, batik sayapnya menyala | Pita cahaya bermotif parang mengikuti ujung sayap |
+| Selama judul | Matahari benar-benar terbit di samping gunung | Tidak ada dua detik yang sama |
+| Tekan Terbang | Kamera mengayun ke belakang Bara, kendali berpindah di tempat yang sama. Bila ditekan sebelum Bara muncul, adegan dipercepat sampai ia tampil (paling lama 3 detik) | Tidak ada potongan antara film dan permainan |
+
+- Satu pelita berwarna biru naik sendirian, agak jauh dari yang lain. Itu milik Raka. Tidak dijelaskan sampai babak 7.
+- Fajar dan senja berjalan lebih lambat daripada jam lain, supaya cahaya terindah tidak lewat begitu saja.
+- Pelita, kunang-kunang, dan pita sayap tetap ada saat bermain, bukan hanya di layar judul.
+- Layar judul hanya berisi judul dan tombol. Daftar kendali pindah ke tombol "Kendali" dan layar jeda, karena petunjuk terbang sudah mengajarkannya sambil bermain.
+- Batas biaya: tambahan ≤ 1,5 ms pada desa 1536×1152 di laptop ini, dan ≤ 5 panggilan gambar.
+- Bunyi pembuka (gong, angin, gamelan pelog) menyusul bersama `sb_suara` di Fase 1. Browser baru mengizinkan suara sesudah pemain menekan tombol.
+
 ### Model dari Blender
 
 Naga, pohon, rumah, musuh, bos, dan penunggang dibuat di Blender 4.2. Medan, langit, laut, awan, dan cahaya jurus tetap dibuat kode, karena lebih ringan dan bisa berubah sepanjang hari.

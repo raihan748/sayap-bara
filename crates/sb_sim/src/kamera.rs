@@ -131,6 +131,12 @@ impl Kamera {
         self.putar = 0.0;
     }
 
+    /// Pandangan di antara bidikan lain (`k` 0) dan kamera ini (`k` 1): letak, matriks, sudut pandang.
+    pub fn sambung(&self, pos: Vec3, tatap: Vec3, fov: f32, k: f32) -> (Vec3, Mat4, f32) {
+        let (p, t) = (pos.lerp(self.pos, k), tatap.lerp(self.tatap, k));
+        (p, Mat4::from_rotation_z(self.putar * k) * glam::camera::rh::view::look_at_mat4(p, t, Vec3::Y), campur(fov, self.fov, k))
+    }
+
     pub fn lihat(&self) -> Mat4 {
         Mat4::from_rotation_z(self.putar) * glam::camera::rh::view::look_at_mat4(self.pos, self.tatap, Vec3::Y)
     }

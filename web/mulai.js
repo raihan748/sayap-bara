@@ -40,6 +40,7 @@ function gagal(pesan, e) {
 
 id('ulang').onclick = () => location.reload();
 id('terbang').onclick = () => sb.terbang();
+id('cara').onclick = e => e.currentTarget.setAttribute('aria-expanded', document.body.classList.toggle('kendali-buka'));
 id('kanvas').addEventListener('webglcontextlost', e => {
   e.preventDefault();
   gagal('Kartu grafis berhenti merespons. Tutup tab lain yang berat, lalu muat ulang.');

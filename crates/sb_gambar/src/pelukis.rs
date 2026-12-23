@@ -1,5 +1,6 @@
 //! Merangkai semua bagian menjadi satu bingkai.
 use crate::awan::Awan;
+use crate::cahaya::{Cahaya, Pelita};
 use crate::gl::*;
 use crate::langit::Langit;
 use crate::laut::Laut;
@@ -48,13 +49,20 @@ pub struct Adegan<'a> {
     /// Seberapa rendah naga menyapu air, 0..1.
     pub sapu: f32,
     pub naga: Option<&'a KeadaanNaga>,
+    pub pelita: Pelita,
+    /// Pita batik di ujung sayap: kuat 0..1 dan umurnya dalam detik.
+    pub pita: [f32; 2],
+    /// Pengali kabut lembah; 1 biasa.
+    pub kabut: f32,
+    /// Warna yang menutupi gambar, dan seberapa rapat 0..1.
+    pub tirai: [f32; 4],
 }
 
 pub struct Pelukis {
     gl: Gl,
     pub mutu: Mutu,
     pub hitung: Hitung,
-    /// Bagian yang dilewati, untuk mengukur biaya masing-masing: 1 medan, 2 laut, 4 langit, 8 awan, 16 MSAA, 32 bloom, 64 pohon, 128 rumah, 256 naga.
+    /// Bagian yang dilewati, untuk mengukur biaya masing-masing: 1 medan, 2 laut, 4 langit, 8 awan, 16 MSAA, 32 bloom, 64 pohon, 128 rumah, 256 naga, 512 cahaya melayang.
     pub lewati: u32,
     layar: (i32, i32),
     skala: f32,
@@ -65,6 +73,7 @@ pub struct Pelukis {
     langit: Langit,
     laut: Laut,
     awan: Awan,
+    cahaya: Cahaya,
     hutan: Hutan,
     desa: Desa,
     naga: Naga,
@@ -92,6 +101,7 @@ impl Pelukis {
             langit: Langit::baru(&gl)?,
             laut: Laut::baru(&gl)?,
             awan: Awan::baru(&gl, derau)?,
+            cahaya: Cahaya::baru(&gl)?,
             hutan: Hutan::baru(&gl)?,
             desa: Desa::baru(&gl)?,
             naga: Naga::baru(&gl)?,
@@ -139,6 +149,7 @@ impl Pelukis {
     /// Naga berpindah tempat mendadak: gerak lanjutannya dimulai dari awal.
     pub fn segarkan(&mut self) {
         self.naga.segarkan();
+        self.cahaya.segarkan();
         self.laju = 0.0;
     }
 
@@ -175,7 +186,7 @@ impl Pelukis {
             warna: s.cahaya.extend(s.malam).to_array(),
             atas: s.atas.extend(if s.sore { 1.0 } else { 0.0 }).to_array(),
             cakrawala: s.cakrawala.extend(1.0 / 2900.0).to_array(),
-            pijar: s.pijar.extend(s.lembah).to_array(),
+            pijar: s.pijar.extend(s.lembah * a.kabut).to_array(),
             amb_atas: s.amb_atas.extend(a.waktu * 5.0).to_array(),
             amb_bawah: s.amb_bawah.extend(self.laju).to_array(),
             matahari: s.matahari.extend(0.0).to_array(),
@@ -199,6 +210,9 @@ impl Pelukis {
         }
         if let Some(n) = a.naga {
             self.naga.gerakkan(n, a.dt);
+            if let Some(u) = self.naga.ujung_sayap() {
+                self.cahaya.catat(u, a.waktu, a.pita[1]);
+            }
         }
         // peta bayangan dibersihkan walau naga tidak ada, supaya bayangan lama tidak tertinggal
         self.naga.bayangkan(gl, a.naga.is_some() && ada(256), &self.hitung);
@@ -238,6 +252,16 @@ impl Pelukis {
         if ada(8) {
             self.awan.gambar(gl, a.kam, a.waktu * 5.0, &self.hitung);
         }
+        if ada(512) {
+            // cahaya: warnanya sudah dikalikan alfa, dan alfanya menambah bloom
+            unsafe { gl.blend_func(glow::ONE, glow::ONE_MINUS_SRC_ALPHA) };
+            let remang = halus(0.34, 0.06, s.matahari.y);
+            let banyak = if self.mutu == Mutu::Rendah { [150, 70] } else { [320, 150] };
+            self.cahaya.gambar_butir(gl, a.kam, &a.pelita, 0.18 + 0.82 * remang, banyak, self.mutu != Mutu::Rendah, &self.hitung);
+            if a.naga.is_some() {
+                self.cahaya.gambar_pita(gl, a.kam, a.waktu, a.pita[1], a.pita[0], &self.hitung);
+            }
+        }
         unsafe {
             gl.enable(glow::CULL_FACE);
             gl.depth_mask(true);
@@ -248,7 +272,7 @@ impl Pelukis {
         let (mx, my) = (m.x / m.w.max(1e-3) * 0.5 + 0.5, m.y / m.w.max(1e-3) * 0.5 + 0.5);
         let tepi = halus(0.75, 0.35, (mx - 0.5).abs().max((my - 0.5).abs()));
         let kuat = if m.w > 0.0 { tepi * halus(-0.06, 0.04, s.matahari.y) * halus(0.75, 0.25, s.matahari.y) } else { 0.0 };
-        self.pasca.tutup(gl, self.layar.0, self.layar.1, &Akhir { matahari: [mx, my, kuat, 0.0], laju: self.laju, bloom: self.mutu != Mutu::Rendah && ada(32) }, &self.hitung);
+        self.pasca.tutup(gl, self.layar.0, self.layar.1, &Akhir { matahari: [mx, my, kuat, 0.0], laju: self.laju, tirai: a.tirai, bloom: self.mutu != Mutu::Rendah && ada(32) }, &self.hitung);
     }
 }
 

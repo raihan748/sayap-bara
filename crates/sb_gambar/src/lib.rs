@@ -3,6 +3,7 @@
 //! Warna dihitung linear di shader, lalu langsung ditulis sebagai warna layar.
 //! Kanal alfa kanvas bukan tembus pandang, melainkan kekuatan cahaya untuk bloom.
 mod awan;
+mod cahaya;
 mod gerak;
 mod gl;
 mod langit;
@@ -17,6 +18,7 @@ mod rumah;
 mod suasana;
 mod tekstur;
 
+pub use cahaya::Pelita;
 pub use gl::{Gl, Hitung};
 pub use gerak::Gerak;
 pub use model::{Jaring, Model, Tulang};

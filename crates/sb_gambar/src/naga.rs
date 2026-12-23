@@ -90,6 +90,10 @@ impl Naga {
         }
     }
 
+    pub fn ujung_sayap(&self) -> Option<[Vec3; 2]> {
+        self.gerak.as_ref().map(Gerak::ujung_sayap)
+    }
+
     pub fn gerakkan(&mut self, n: &KeadaanNaga, dt: f32) {
         if let Some(g) = &mut self.gerak {
             g.langkah(dt, &n.pose);

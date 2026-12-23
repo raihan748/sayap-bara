@@ -3,11 +3,13 @@ use crate::irama::{Irama, Saran};
 use crate::kendali::{Aksi, Kendali};
 use crate::papan::{self, Layar, Papan};
 use crate::pemandu::{Pemandu, Tanda};
-use glam::{Mat4, Vec3};
+use crate::pembuka::{Bidikan, Pembuka};
+use glam::Vec3;
 use glow::HasContext;
 use sb_dunia::{Kemajuan, Pembangun, Pulau};
-use sb_gambar::{Adegan, Gl, Mutu, Pelukis};
-use sb_kontrak::hitung::{halus, redam};
+use sb_gambar::{Adegan, Gl, Mutu, Pelita, Pelukis};
+use sb_kontrak::hitung::{campur, halus, redam};
+use sb_kontrak::matahari::arah_matahari;
 use sb_kontrak::{AlasanDarat, KeadaanNaga, Kejadian, Masukan, SifatNaga};
 use sb_sim::{Kamera, Keadaan, Penerbang};
 use std::rc::Rc;
@@ -17,6 +19,18 @@ enum Tahap {
     Bangun(Box<Pembangun>),
     Main(Box<Pulau>),
 }
+
+/// Peralihan dari adegan pembuka ke tangan pemain.
+struct Alih {
+    /// Letak kamera dan titik tatap terakhir, relatif terhadap naga.
+    dari: Bidikan,
+    lama: f32,
+    pelita: Pelita,
+}
+/// Kamera mengayun ke belakang naga selama ini.
+const AYUN: f32 = 2.8;
+/// Pelita pembuka padam satu per satu selama ini.
+const PADAM: f32 = 40.0;
 
 pub struct Permainan {
     kanvas: web_sys::HtmlCanvasElement,
@@ -39,7 +53,11 @@ pub struct Permainan {
     /// Mutu dipilih lewat alamat halaman, jadi tidak diubah otomatis.
     mutu_tetap: bool,
     ukuran_css: (i32, i32),
-    adegan: String,
+    /// Dipilih lewat alamat halaman; tanpa itu, permainan menyambung dari adegan pembuka.
+    adegan: Option<String>,
+    jam_tetap: bool,
+    pembuka: Pembuka,
+    alih: Option<Alih>,
     waktu: f32,
     lalu: f64,
     diam: bool,
@@ -56,6 +74,7 @@ impl Permainan {
         let kanvas: web_sys::HtmlCanvasElement = d.get_element_by_id("kanvas").ok_or("kanvas tidak ada")?.dyn_into()?;
         let cari = web_sys::UrlSearchParams::new_with_str(&w.location().search()?)?;
         let mutu = cari.get("mutu").and_then(|m| m.parse().ok());
+        let jam = cari.get("jam").and_then(|j| j.parse().ok()).filter(|j: &f32| j.is_finite());
         let pilihan = js_sys::Object::new();
         for (k, v) in [("antialias", false), ("alpha", false), ("depth", false), ("stencil", false)] {
             js_sys::Reflect::set(&pilihan, &k.into(), &v.into())?;
@@ -73,7 +92,7 @@ impl Permainan {
             tahap: Tahap::Bangun(Box::new(Pembangun::baru(7341))),
             naga: Penerbang::baru(SifatNaga::BARA),
             kamera: Kamera::default(),
-            jam: cari.get("jam").and_then(|j| j.parse().ok()).filter(|j: &f32| j.is_finite()).unwrap_or(0.33).rem_euclid(1.0),
+            jam: jam.unwrap_or(0.33).rem_euclid(1.0),
             daya: 0.0,
             daya_uji: None,
             lengkap: false,
@@ -84,7 +103,10 @@ impl Permainan {
             kejadian: vec![],
             mutu_tetap: mutu.is_some(),
             ukuran_css: (0, 0),
-            adegan: cari.get("adegan").unwrap_or_else(|| "desa".into()),
+            adegan: cari.get("adegan"),
+            jam_tetap: jam.is_some(),
+            pembuka: Pembuka::default(),
+            alih: None,
             waktu: 0.0,
             lalu: 0.0,
             diam: false,
@@ -115,7 +137,7 @@ impl Permainan {
                 self.pelukis.siapkan_pulau(&p)?;
                 self.tahap = Tahap::Main(Box::new(p));
                 self.papan.bangun(1.0);
-                self.pindah("judul");
+                self.pindah("desa");
                 return Ok(true);
             }
             if detik() - t > 25.0 {
@@ -128,7 +150,6 @@ impl Permainan {
     /// Letakkan naga di awal sebuah adegan.
     fn pindah(&mut self, adegan: &str) {
         let (pos, hadap) = match adegan {
-            "judul" => (Vec3::new(250.0, 84.0, 930.0), -2.5),
             "sungai" => (Vec3::new(330.0, 14.0, 200.0), 3.1),
             "puncak" => (Vec3::new(330.0, 520.0, -420.0), -2.3),
             _ => (Vec3::new(95.0, 78.0, 850.0), std::f32::consts::PI),
@@ -180,9 +201,16 @@ impl Permainan {
     fn langkah(&mut self, dt: f32, i: &Masukan) {
         let Tahap::Main(p) = &self.tahap else { return };
         self.waktu += dt;
-        // satu hari di pulau berlangsung 24 menit
+        // satu hari di pulau berlangsung sekitar setengah jam; fajar dan senja sengaja lebih lambat
         if !self.diam {
-            self.jam = (self.jam + dt / 1440.0).fract();
+            let remang = halus(0.62, 0.20, arah_matahari(self.jam).y.abs());
+            self.jam = (self.jam + dt / 1440.0 * (1.0 - 0.58 * remang)).fract();
+        }
+        if let Some(a) = &mut self.alih {
+            a.lama += dt;
+            if a.lama > PADAM {
+                self.alih = None;
+            }
         }
         self.naga.hadap_kamera = self.kamera.hadap();
         self.naga.langkah(dt, i, &**p, &mut self.kejadian);
@@ -193,13 +221,31 @@ impl Permainan {
 
     pub fn terbang(&mut self) {
         if self.layar == Layar::Judul {
-            let a = self.adegan.clone();
-            self.pindah(&a);
+            match self.adegan.clone() {
+                Some(a) => self.pindah(&a),
+                None => {
+                    // layar judul pergi sekarang juga, kendali menyusul begitu Bara tampil
+                    self.pembuka.minta();
+                    self.papan.layar(Layar::Terbang);
+                    return;
+                }
+            }
         }
         if matches!(self.layar, Layar::Judul | Layar::Jeda) {
             dengar::dengan(Kendali::bersihkan);
             self.ganti_layar(Layar::Terbang);
         }
+    }
+
+    /// Serahkan Bara dari adegan pembuka ke pemain, di tempat dan saat yang sama.
+    fn sambung(&mut self) {
+        let (n, b) = (self.pembuka.naga(), self.pembuka.bidikan());
+        self.naga.taruh(n.pos, self.pembuka.hadap);
+        self.naga.laju = 26.0;
+        self.naga.kecepatan = self.naga.depan * 26.0;
+        self.kamera.lompat(self.pembuka.hadap);
+        self.daya = n.daya;
+        self.alih = Some(Alih { dari: Bidikan { kam: b.kam - n.pos, tatap: b.tatap - n.pos, fov: b.fov }, lama: 0.0, pelita: self.pembuka.pelita() });
     }
 
     fn ganti_layar(&mut self, l: Layar) {
@@ -242,10 +288,18 @@ impl Permainan {
         }
         match self.layar {
             Layar::Judul => {
-                // terbang berputar pelan sambil kamera mengitari naga
-                let i = Masukan { x: 0.16, y: 0.02, lihat_x: -dt * 0.11, ..Default::default() };
-                self.langkah(dt, &i);
-                self.kejadian.clear();
+                if let Tahap::Main(p) = &self.tahap {
+                    self.waktu += dt;
+                    self.pembuka.langkah(dt, &**p, self.pelukis.aspek());
+                    if !self.jam_tetap {
+                        self.jam = self.pembuka.jam();
+                    }
+                }
+                if self.pembuka.siap_diserahkan() {
+                    self.sambung();
+                    dengar::dengan(Kendali::bersihkan);
+                    self.ganti_layar(Layar::Terbang);
+                }
             }
             Layar::Terbang => {
                 let di_tanah = self.naga.keadaan == Keadaan::DiTanah;
@@ -296,10 +350,33 @@ impl Permainan {
         }
         self.pelukis.ukuran(w, h, if self.diam { 1.0 } else { self.irama.skala })?;
         if matches!(self.tahap, Tahap::Main(_)) {
-            let lihat: Mat4 = self.kamera.lihat();
+            if self.layar == Layar::Judul && !self.diam {
+                let p = &self.pembuka;
+                let b = p.bidikan();
+                let (kam, lihat, fov) = self.kamera.sambung(b.kam, b.tatap, b.fov, 0.0);
+                self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam, fov, laju: 0.0, sapu: 0.0, naga: Some(&p.naga()), pelita: p.pelita(), pita: p.pita(), kabut: Pembuka::KABUT, tirai: p.tirai() });
+                return Ok(());
+            }
             let n = &self.naga;
             let naga = KeadaanNaga { pos: n.pos, putaran: n.putaran(), kecepatan: n.kecepatan, pose: n.pose(), daya: self.daya };
-            self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam: self.kamera.pos, fov: self.kamera.fov, laju: n.laju, sapu: n.sapu, naga: Some(&naga) });
+            let k = &self.kamera;
+            let (mut kam, mut lihat, mut fov) = (k.pos, k.lihat(), k.fov);
+            // malam dan remang: warga desa menerbangkan pelita
+            let mut pelita = Pelita { pusat: Vec3::new(40.0, 140.0, 560.0), kotak: Vec3::new(760.0, 260.0, 760.0), kuat: halus(0.24, 0.02, arah_matahari(self.jam).y), raka: None };
+            let mut pita = [halus(44.0, 90.0, n.laju).max(self.daya * 0.5), 1.6];
+            let mut kabut = 1.0;
+            if let Some(a) = &self.alih {
+                kabut = campur(1.0, Pembuka::KABUT, halus(PADAM, 0.0, a.lama));
+                if a.lama < AYUN {
+                    let t = halus(0.0, AYUN, a.lama);
+                    (kam, lihat, fov) = k.sambung(n.pos + a.dari.kam, n.pos + a.dari.tatap, a.dari.fov, t);
+                }
+                let sisa = halus(PADAM, PADAM * 0.3, a.lama);
+                let raka = a.pelita.raka.map(|(p, t)| (p + Vec3::Y * a.lama * 1.5, t * sisa));
+                pelita = Pelita { pusat: Vec3::new(n.pos.x, a.pelita.pusat.y, n.pos.z), kuat: sisa, raka, ..a.pelita };
+                pita = [pita[0].max(0.75 * halus(6.0, 0.0, a.lama)), 1.6 + halus(3.0, 0.0, a.lama)];
+            }
+            self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam, fov, laju: n.laju, sapu: n.sapu, naga: Some(&naga), pelita, pita, kabut, tirai: [0.0; 4] });
         }
         Ok(())
     }

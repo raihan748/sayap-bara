@@ -3,6 +3,7 @@
 mod irama;
 mod kendali;
 mod pemandu;
+mod pembuka;
 
 #[cfg(target_arch = "wasm32")]
 mod dengar;

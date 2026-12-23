@@ -166,6 +166,7 @@ Tiap fase berakhir dengan versi yang bisa dimainkan.
 | 0.3 Rekam lintasan terbang referensi untuk 12 pola kemudi | Berkas acuan tersimpan di `alat/lintasan/` |
 | 0.4 Jalur Blender: pohon, rumah, dan Bara | Tampil di game dari berkas `.sbm`, dalam batas segitiga dan unduhan |
 | 0.5 Satu adegan: medan Arunika, langit, laut, Bara terbang | Lebih indah dari `03-desa.jpg`, ≤ 15 ms pada 1536×1152 |
+| 0.7 Kesan pertama "Seribu Pelita di Fajar" (desain bagian 8) | Layar muat, judul, dan awal terbang menyambung tanpa potongan, desa tetap ≤ 15 ms |
 | 0.6 Tautan pratinjau Vercel | Terbuka di HP Anda |
 
 **G0.** Kalau 0.5 gagal, pilihan mesin ditinjau ulang sebelum ada kerja lain yang dibuang.

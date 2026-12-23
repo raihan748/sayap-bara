@@ -5,7 +5,7 @@
 <title>Sayap Bara</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Terbang bersama naga api di atas Kepulauan Arunika, langsung di browser.">
-<meta name="theme-color" content="#12263f">
+<meta name="theme-color" content="#141433">
 <link rel="icon" href="ikon.svg" type="image/svg+xml">
 <link rel="preload" href="aset/grenze-gotisch-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="aset/gaya.css">
@@ -30,14 +30,22 @@
 </div>
 
 <main id="muka">
+  <div id="fajar" aria-hidden="true">
+    <i class="terbit"></i><i class="bintang"></i>
+    <svg class="gunung" viewBox="-200 0 400 100"><defs><linearGradient id="kabut" x2="0" y2="1"><stop stop-color="#3b3059"/><stop offset=".45" stop-color="#4a3a60" stop-opacity=".85"/><stop offset="1" stop-color="#5a4566" stop-opacity="0"/></linearGradient></defs><path fill="url(#kabut)" d="M-200 68L-200 58 -120 52 -80 47 -69 39.3 -57.5 34.5 -52 31.8 -46.3 27 -40.6 21.7 -35.8 18.7 -31.3 17.6 -27.5 19.9 -23 23.6 -18.9 28.1 -14.4 34.5 -8.8 41.2 -3.2 45.7 0.6 44.2 4.3 42.7 11.8 42 20.4 44.2 23 47.9 32.4 49.4 43.6 47.6 49.3 46.8 55.6 47.9 57.5 48.7 64.2 45.7 69.9 40.4 75.5 36.3 80 34.5 95 33 130 41 200 52 200 68Z"/></svg>
+    <i class="pelita"></i><i class="pelita dua"></i>
+  </div>
   <div class="judul">
-    <h1>Sayap Bara</h1>
-    <div class="kain muat" role="progressbar" aria-label="Memuat permainan" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <h1 data-teks="Sayap Bara">Sayap Bara</h1>
+    <div class="muat" role="progressbar" aria-label="Memuat permainan" aria-valuemin="0" aria-valuemax="100"></div>
     <p id="kabar" role="status">Mengunduh Pulau Arunika</p>
-    <button id="terbang" type="button">Terbang</button>
+    <div class="pilihan">
+      <button id="terbang" type="button">Terbang</button>
+      <button id="cara" type="button" aria-expanded="false" aria-controls="kendali">Kendali</button>
+    </div>
     <button id="ulang" type="button" hidden>Muat ulang</button>
   </div>
-  <section class="kendali" aria-label="Kendali">
+  <section class="kendali" id="kendali" aria-label="Kendali">
     <dl class="papan-ketik">
       <div><dt>W A S D</dt><dd>mengemudi</dd></div>
       <div><dt>Spasi</dt><dd>mengepak, naik</dd></div>

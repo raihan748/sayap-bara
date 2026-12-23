@@ -19,7 +19,8 @@ vec3 langit(vec3 d){
   vec3 c=mix(uCakra.rgb,uAtas.rgb,1.0-exp(-h*3.2));
   float s=max(dot(d,uCahaya.xyz),0.0), s2=s*s;
   c+=uPijar.rgb*(0.30*s2*s2*s+0.28*pow(s,34.0))*(1.0-0.45*h);
-  return min(c,vec3(1.0));
+  // terlalu terang: jaga ronanya, jangan potong kanal merah saja (hasilnya kuning kehijauan)
+  float m=max(c.r,max(c.g,c.b)); return m>1.0?mix(c/m,vec3(1.0),(1.0-1.0/m)*0.75):c;
 }
 // Udara: makin jauh makin menyatu dengan langit, ditambah kabut yang mengendap di lembah.
 vec3 kabut(vec3 c, vec3 r){

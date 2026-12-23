@@ -260,6 +260,14 @@ impl Gerak {
         }
     }
 
+    /// Letak kedua ujung sayap di dunia, menurut `matriks` terakhir.
+    pub fn ujung_sayap(&self) -> [Vec3; 2] {
+        [0, 1].map(|s| {
+            let (g, f) = (self.n.sisi[s].ujung[0], self.n.sisi[s].jari[0]);
+            self.global[g].transform_point3((self.tulang[g].pos - self.tulang[f].pos) * 0.92)
+        })
+    }
+
     /// Matriks kulit: tiga baris per tulang, sudah termasuk letak naga di dunia.
     pub fn matriks(&mut self, dunia: Mat4, hasil: &mut Vec<[f32; 4]>) {
         hasil.clear();

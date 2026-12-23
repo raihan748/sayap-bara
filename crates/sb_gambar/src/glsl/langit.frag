@@ -3,10 +3,12 @@ float acak(vec3 p){ return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.5453)
 void main(){
   vec4 h=uBalik*vec4(vU*2.0-1.0,1.0,1.0); vec3 rd=normalize(h.xyz/h.w);
   vec3 c=langit(rd); float naik=max(rd.y,0.0), nt=uWarna.w, a=0.0;
-  if(nt>0.02&&rd.y>0.0){
+  // bintang terakhir masih tinggal di atas saat fajar
+  float bintang=max(nt,0.85*smoothstep(0.13,0.0,abs(uMatahari.y))*smoothstep(0.10,0.55,rd.y));
+  if(bintang>0.02&&rd.y>0.0){
     vec3 g=floor(rd*170.0), f=fract(rd*170.0)-0.5; float k=acak(g);
     float s=step(0.9968,k)*smoothstep(0.42,0.0,length(f))*(0.55+0.45*sin(uKam.w*2.0+k*900.0))*(0.4+0.6*fract(k*7919.0));
-    c+=vec3(0.85,0.92,1.0)*s*nt*smoothstep(0.0,0.25,rd.y)*1.9; a+=s*nt*0.35;
+    c+=vec3(0.85,0.92,1.0)*s*bintang*smoothstep(0.0,0.25,rd.y)*1.9; a+=s*bintang*0.35;
     vec2 bp=vec2(rd.x+rd.z*0.4,rd.y-rd.z*0.7); float bima=texture(uDerau,bp*0.55).r*0.65+texture(uDerau,bp*1.7).g*0.35;
     float pita=exp(-pow((rd.x*0.6+rd.z*0.5-rd.y*0.35+0.1)*3.2,2.0));
     c+=mix(vec3(0.13,0.15,0.34),vec3(0.42,0.32,0.46),pita)*smoothstep(0.42,0.85,bima)*(0.25+pita)*nt*naik*0.8;

@@ -32,6 +32,7 @@ pub struct Akhir {
     pub matahari: [f32; 4],
     /// Dorongan laju 0..1: tepi layar tertarik.
     pub laju: f32,
+    pub tirai: [f32; 4],
     pub bloom: bool,
 }
 
@@ -160,6 +161,7 @@ impl Pasca {
             let skala = u.h as f32 / h.max(1) as f32;
             self.akhir.f4(gl, "uL", [1.0 / u.w as f32, 1.0 / u.h as f32, if a.bloom { 1.0 } else { 0.0 }, if skala < 0.98 { 0.35 } else { 0.0 }]);
             self.akhir.f1(gl, "uLaju", a.laju);
+            self.akhir.f4(gl, "uTirai", a.tirai);
             segitiga();
             gl.enable(glow::DEPTH_TEST);
         }
