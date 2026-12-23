@@ -115,11 +115,11 @@ impl Pembangun {
             Tahap::Benda => {
                 (self.rumah, self.halangan) = match &self.a {
                     Bentuk::Arunika(a) => desa::susun(a, &self.tinggi),
-                    Bentuk::Lain(_) => desa::lingkar(self.a.desa(), self.nomor, &self.tinggi),
+                    Bentuk::Lain(_) => desa::kampung(self.a.desa(), self.nomor, &self.tinggi),
                 };
                 self.pohon = match &self.a {
                     Bentuk::Arunika(a) => sebar::tanam(a, &self.tinggi, &self.bahan, &self.ciri, &self.rumah),
-                    Bentuk::Lain(a) => sebar::tanam_lain(&a.derau, a.nomor, &self.tinggi, &self.bahan, self.a.desa()),
+                    Bentuk::Lain(a) => sebar::tanam_lain(&a.derau, a.nomor, &self.tinggi, &self.bahan, self.a.desa(), &self.rumah),
                 };
                 self.gerbang = tempat::gerbang(&self.tinggi, self.nomor, self.a.desa());
                 self.titik = tempat::susun(&self.a, &self.tinggi, &self.rumah, &self.pohon, &self.gerbang, |x, z| {
@@ -350,7 +350,7 @@ fn bahan_lain(nomor: u8, d: &Derau, (x, z, h): (f32, f32, f32), miring: f32, n: 
             tanda = khusus;
         }
     }
-    tanah = tanah.max(halus(40.0, 28.0, vd + n * 4.0) * 0.85);
+    tanah = tanah.max(halus(40.0, 28.0, vd + n * 4.0) * if nomor == 3 { 0.2 } else { 0.85 });
     let sisa = 1.0 - halus(0.2, 0.6, tanda);
     [batu * sisa, tanah * sisa, hutan * (1.0 - batu) * sisa, tanda]
 }

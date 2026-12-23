@@ -138,6 +138,14 @@ impl Alam {
                 _ => ratakan(p, 150.0, 270.0),
             }
         }
+        if self.nomor == 2 {
+            // teluk pelabuhan: dari tepi kampung ke laut lepas di selatan, tempat rumah panggung dan pinisi
+            let (px, pz, _) = PUSAT[2];
+            let maju = ((z - pz - 150.0) / 420.0).clamp(0.0, 1.0);
+            let e = (x - px - 30.0 * maju).hypot(z - pz - 150.0 - 420.0 * maju) + self.derau.d2(x / 60.0, z / 60.0) * 9.0;
+            let lebar = 78.0 + 60.0 * maju;
+            h = campur(h, h.min(-4.6), halus(lebar + 26.0, lebar - 6.0, e));
+        }
         c.h = campur(-36.0, h, halus(2010.0, 1880.0, x.abs().max(z.abs())));
         c
     }

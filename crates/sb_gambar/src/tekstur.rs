@@ -4,7 +4,7 @@ use sb_kontrak::hitung::{campur, halus};
 use std::f32::consts::TAU;
 
 /// Lapisan rincian: R terang, GB kemiringan, A tinggi. Warnanya diberi oleh shader.
-pub const LAPIS: usize = 8;
+pub const LAPIS: usize = 10;
 pub const RUMPUT: usize = 0;
 pub const BATU: usize = 1;
 pub const TANAH: usize = 2;
@@ -14,6 +14,10 @@ pub const SAWAH: usize = 4;
 pub const SISIK: usize = 5;
 pub const KAYU: usize = 6;
 pub const JERAMI: usize = 7;
+/// Ukiran kayu dan pahatan batu; terangnya bertingkat tiga: dasar, bidang, dan garis emas.
+pub const UKIRAN: usize = 8;
+/// Kain tenun ikat; u menjauh dari palang atau tiangnya.
+pub const TENUN: usize = 9;
 
 const N: usize = 256;
 
@@ -198,7 +202,54 @@ pub fn rinci() -> Vec<u8> {
         0.45 * baris + 0.55 * helai
     });
     d.extend(rangkai(&t, 4.5, |h| 0.35 + h * 0.95));
+    d.extend(rangkai(&peta(&ukiran), 5.0, |h| h));
+    d.extend(rangkai(&peta(&tenun), 0.6, |h| h));
     d
+}
+
+/// Sulur berpilin di dalam bingkai belah ketupat, dua kali dua ragam per ubin.
+fn ukiran(u: f32, v: f32) -> f32 {
+    let (a, b) = (u * 2.0, v * 2.0);
+    let (x, y) = ((a.fract() - 0.5) * 2.0, (b.fract() - 0.5) * 2.0);
+    let cermin = if (a.floor() + b.floor()) as i32 & 1 == 0 { 1.0 } else { -1.0 };
+    let r = x.hypot(y);
+    let pilin = (y.atan2(x * cermin) + (r + 0.05).ln() * 4.2).cos();
+    let dalam = halus(0.90, 0.80, r);
+    let sulur = halus(-0.05, 0.45, pilin) * dalam;
+    let garis = halus(0.62, 0.92, pilin) * dalam * halus(0.06, 0.16, r);
+    // kelopak kecil di sudut dan bingkai di tepi
+    let sudut = (1.0 - x.abs()) + (1.0 - y.abs());
+    let kelopak = halus(0.52, 0.44, sudut);
+    let inti = halus(0.24, 0.16, sudut);
+    let bingkai = halus(0.93, 0.97, x.abs().max(y.abs()));
+    (0.12 + 0.42 * sulur.max(kelopak).max(bingkai) + 0.42 * garis.max(inti)).min(1.0)
+}
+
+/// Jalur melintang: garis, belah ketupat berundak, dan kait, dengan tepi ikat yang sedikit goyah.
+fn tenun(u: f32, v: f32) -> f32 {
+    let k = 64.0;
+    let goyah = (hash2((v * k) as i32, 5) - 0.5) * 0.012;
+    let (p, q) = (((u + goyah) * k).floor() / k, (v * k).floor() / k);
+    let belah = |awal: f32, lebar: f32, n: f32| {
+        let (x, y) = (((q * n).fract() - 0.5).abs() * 2.0, ((p - awal) / lebar - 0.5).abs() * 2.0);
+        x + y
+    };
+    let garis = |a: f32, b: f32| p >= a && p < b;
+    if garis(0.02, 0.05) || garis(0.44, 0.47) || garis(0.94, 0.97) {
+        return 1.0;
+    }
+    if garis(0.07, 0.10) || garis(0.39, 0.42) || garis(0.49, 0.52) || garis(0.89, 0.92) {
+        return 0.12;
+    }
+    let (d, lebar) = if garis(0.10, 0.39) { (belah(0.10, 0.29, 4.0), 0.0) } else if garis(0.52, 0.89) { (belah(0.52, 0.37, 2.0), 1.0) } else { return 0.5 };
+    match d {
+        d if d < 0.22 => 1.0,
+        d if d < 0.48 => 0.12,
+        d if d < 0.72 => 1.0 - 0.5 * lebar,
+        d if d < 0.94 => 0.5 + 0.5 * lebar,
+        d if d > 1.62 => 0.95,
+        _ => 0.5,
+    }
 }
 
 pub const SISI: usize = N;

@@ -10,6 +10,7 @@ use sb_kontrak::isi::Titik;
 use sb_kontrak::{ArusNaik, Batas, Halangan, Lantai, Medan};
 
 pub use arunika::Arunika;
+pub use desa::arah_datang;
 pub use panggang::{Kemajuan, Pembangun};
 
 /// Jumlah sel di tiap sisi peta.
@@ -26,12 +27,14 @@ pub enum JenisPohon {
     Jati,
     Kelapa,
     Flamboyan,
+    Cemara,
+    Meranggas,
     Perdu,
     Batu,
 }
 
 impl JenisPohon {
-    pub const JUMLAH: usize = 6;
+    pub const JUMLAH: usize = 8;
     /// Tinggi dan jari tajuk pada skala 1, untuk bayangan.
     pub fn tajuk(self) -> (f32, f32) {
         match self {
@@ -39,6 +42,8 @@ impl JenisPohon {
             Self::Jati => (13.0, 3.2),
             Self::Kelapa => (10.0, 3.2),
             Self::Flamboyan => (7.5, 5.0),
+            Self::Cemara => (13.0, 2.6),
+            Self::Meranggas => (7.0, 2.2),
             Self::Perdu => (2.0, 1.8),
             Self::Batu => (2.2, 2.2),
         }
@@ -57,6 +62,7 @@ pub struct Pohon {
     pub jenis: JenisPohon,
 }
 
+/// Bangunan dan benda adat. Lima yang pertama di `rumah.sbm`, sisanya di `adat.sbm`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum JenisRumah {
@@ -65,11 +71,79 @@ pub enum JenisRumah {
     Lumbung,
     Pendopo,
     Gapura,
+    Penjor,
+    Umbul,
+    Meru,
+    Uma,
+    UmaKecil,
+    Kubur,
+    Candi,
+    Tenun,
+    Bugis,
+    Bajo,
+    Pinisi,
+    Honai,
+    Hunila,
+    Pagar,
+    Pandang,
+    Gadang,
+    Rangkiang,
+    Bolon,
+    Tongkonan,
+    Alang,
+    Lamin,
+    Enggang,
+    Bentar,
+    Gunungan,
+    Wayang,
+    Kelir,
 }
 
 impl JenisRumah {
-    pub const JUMLAH: usize = 5;
-    pub const SEMUA: [Self; 5] = [Self::Joglo, Self::Limasan, Self::Lumbung, Self::Pendopo, Self::Gapura];
+    pub const JUMLAH: usize = 31;
+    #[rustfmt::skip]
+    pub const SEMUA: [Self; Self::JUMLAH] = [
+        Self::Joglo, Self::Limasan, Self::Lumbung, Self::Pendopo, Self::Gapura, Self::Penjor, Self::Umbul, Self::Meru,
+        Self::Uma, Self::UmaKecil, Self::Kubur, Self::Candi, Self::Tenun, Self::Bugis, Self::Bajo, Self::Pinisi,
+        Self::Honai, Self::Hunila, Self::Pagar, Self::Pandang, Self::Gadang, Self::Rangkiang, Self::Bolon, Self::Tongkonan,
+        Self::Alang, Self::Lamin, Self::Enggang, Self::Bentar, Self::Gunungan, Self::Wayang, Self::Kelir,
+    ];
+    /// Nama jaring di berkas model, tanpa akhiran tingkat rincian.
+    pub fn nama(self) -> &'static str {
+        match self {
+            Self::Joglo => "joglo",
+            Self::Limasan => "limasan",
+            Self::Lumbung => "lumbung",
+            Self::Pendopo => "pendopo",
+            Self::Gapura => "gapura",
+            Self::Penjor => "penjor",
+            Self::Umbul => "umbul",
+            Self::Meru => "meru",
+            Self::Uma => "uma",
+            Self::UmaKecil => "uma_kecil",
+            Self::Kubur => "kubur",
+            Self::Candi => "candi",
+            Self::Tenun => "tenun",
+            Self::Bugis => "bugis",
+            Self::Bajo => "bajo",
+            Self::Pinisi => "pinisi",
+            Self::Honai => "honai",
+            Self::Hunila => "hunila",
+            Self::Pagar => "pagar",
+            Self::Pandang => "pandang",
+            Self::Gadang => "gadang",
+            Self::Rangkiang => "rangkiang",
+            Self::Bolon => "bolon",
+            Self::Tongkonan => "tongkonan",
+            Self::Alang => "alang",
+            Self::Lamin => "lamin",
+            Self::Enggang => "enggang",
+            Self::Bentar => "bentar",
+            Self::Gunungan => "gunungan",
+            Self::Wayang => "wayang",
+            Self::Kelir => "kelir",
+        }
+    }
     /// Setengah lebar, setengah dalam, dan tinggi pada skala 1.
     pub fn ukuran(self) -> [f32; 3] {
         match self {
@@ -78,6 +152,32 @@ impl JenisRumah {
             Self::Lumbung => [2.2, 2.6, 6.4],
             Self::Pendopo => [9.0, 9.0, 11.0],
             Self::Gapura => [5.6, 1.6, 9.0],
+            Self::Penjor => [3.9, 0.6, 11.6],
+            Self::Umbul => [4.8, 2.0, 7.4],
+            Self::Meru => [4.3, 4.3, 15.1],
+            Self::Uma => [7.7, 7.7, 16.5],
+            Self::UmaKecil => [7.7, 7.7, 8.0],
+            Self::Kubur => [4.0, 2.3, 4.8],
+            Self::Candi => [6.1, 7.0, 17.2],
+            Self::Tenun => [2.7, 0.2, 4.4],
+            Self::Bugis => [4.1, 8.0, 10.0],
+            Self::Bajo => [7.2, 8.0, 7.0],
+            Self::Pinisi => [3.5, 17.0, 23.5],
+            Self::Honai => [3.7, 3.7, 5.1],
+            Self::Hunila => [2.9, 6.3, 3.7],
+            Self::Pagar => [3.2, 0.5, 2.0],
+            Self::Pandang => [1.8, 1.8, 14.5],
+            Self::Gadang => [12.5, 6.4, 16.5],
+            Self::Rangkiang => [3.3, 2.1, 10.6],
+            Self::Bolon => [4.5, 9.3, 13.9],
+            Self::Tongkonan => [3.2, 11.6, 14.3],
+            Self::Alang => [2.2, 6.7, 10.3],
+            Self::Lamin => [16.1, 7.0, 12.9],
+            Self::Enggang => [4.0, 4.0, 12.4],
+            Self::Bentar => [6.6, 2.2, 13.7],
+            Self::Gunungan => [7.8, 0.8, 23.3],
+            Self::Wayang => [4.0, 0.3, 9.1],
+            Self::Kelir => [16.8, 1.5, 17.6],
         }
     }
 }

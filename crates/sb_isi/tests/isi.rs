@@ -150,6 +150,7 @@ fn pulau_dan_niaga() {
     for (i, p) in PULAU.iter().enumerate() {
         teks(p.nama, 30);
         teks(p.kalimat, 80);
+        teks(p.adat, 80);
         assert_eq!(p.bos as usize, i);
         assert!(!p.musuh.is_empty());
     }

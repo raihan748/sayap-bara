@@ -7,14 +7,15 @@ fn berkas(n: &str) -> Vec<u8> {
 
 #[test]
 fn model_dari_blender_terbaca_dan_sesuai_anggaran() {
-    for (nama, dekat, jauh, kb) in [("pohon.sbm", 400, 100, 200), ("rumah.sbm", 1700, 420, 190), ("bara.sbm", 9000, 3000, 320)] {
+    for (nama, dekat, jauh, kb) in [("pohon.sbm", 400, 100, 200), ("rumah.sbm", 1700, 420, 190), ("adat.sbm", 2000, 460, 760), ("bara.sbm", 9000, 3000, 320)] {
         let isi = berkas(nama);
         assert!(isi.len() < kb * 1024, "{nama} {} KB", isi.len() / 1024);
         for j in Model::baca(&isi).unwrap().jaring {
             let batas = if j.nama.ends_with("_0") { dekat } else { jauh };
             assert!(j.indeks.len() / 3 <= batas, "{} {} segitiga", j.nama, j.indeks.len() / 3);
             // cakar naga menggantung 3,1 m di bawah pusat badannya
-            assert!(j.kecil[1] > -3.4 && j.besar[1] * 65535.0 < 16.0, "{} tingginya janggal", j.nama);
+            let dasar = if j.nama.starts_with("bajo") { -7.2 } else { -3.4 }; // tiangnya berdiri di dasar laut
+            assert!(j.kecil[1] > dasar && j.besar[1] * 65535.0 < 26.0, "{} tingginya janggal", j.nama);
         }
     }
 }
@@ -22,9 +23,9 @@ fn model_dari_blender_terbaca_dan_sesuai_anggaran() {
 #[test]
 fn ukuran_model_cocok_dengan_dunia() {
     use sb_dunia::JenisRumah;
-    let m = Model::baca(&berkas("rumah.sbm")).unwrap();
-    for (j, nama) in JenisRumah::SEMUA.into_iter().zip(["joglo", "limasan", "lumbung", "pendopo", "gapura"]) {
-        let u = j.ukuran();
+    let (rumah, adat) = (Model::baca(&berkas("rumah.sbm")).unwrap(), Model::baca(&berkas("adat.sbm")).unwrap());
+    for (i, j) in JenisRumah::SEMUA.into_iter().enumerate() {
+        let (u, nama, m) = (j.ukuran(), j.nama(), if i < 5 { &rumah } else { &adat });
         for k in 0..2 {
             let q = m.cari(&format!("{nama}_{k}")).unwrap();
             let atas = [0, 1, 2].map(|i| q.kecil[i] + q.besar[i] * 65535.0);

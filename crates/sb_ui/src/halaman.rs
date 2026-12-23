@@ -67,13 +67,14 @@ fn peta(s: &Simpanan) -> String {
             if !buka { Some("Terkunci, lanjutkan cerita dulu".into()) } else { (i == s.pulau).then(|| "Kamu sedang di sini".into()) },
         );
         let badan = format!(
-            r#"<p>{} {} Level {}.</p><p>Cerita {selesai}/{cerita}</p>{}<ul class="ui-rinci">{rinci}</ul>{pergi}"#,
+            r#"<p>{} {} Level {}.</p><p class="ui-adat">{}</p><p>Cerita {selesai}/{cerita}</p>{}<ul class="ui-rinci">{rinci}</ul>{pergi}"#,
             lambang(p.unsur),
             esc(p.kalimat),
             p.level,
+            esc(p.adat),
             bilah(selesai as u32, cerita as u32),
         );
-        kartu(&esc(p.nama), &badan)
+        kartu(&esc(p.nama), &badan).replacen("ui-kartu", &format!("ui-kartu ui-kain kain-{i}"), 1)
     });
     kisi(isi.collect())
 }

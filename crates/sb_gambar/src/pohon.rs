@@ -1,4 +1,5 @@
 //! Hutan: model Blender di dekat kamera, gambar datar dari model yang sama di kejauhan.
+use crate::corak::{Corak, corak};
 use crate::gl::*;
 use crate::medan::terlihat;
 use crate::model::{Barang, Model, Salinan};
@@ -9,9 +10,9 @@ use glow::HasContext;
 use sb_dunia::{JenisPohon, PARUH, Pohon};
 use sb_kontrak::hitung::halus;
 
-const NAMA: [&str; JenisPohon::JUMLAH] = ["rindang", "jati", "kelapa", "flamboyan", "perdu", "batu"];
-/// Empat jenis pertama cukup tinggi untuk terlihat dari jauh.
-const TINGGI_JAUH: usize = 4;
+const NAMA: [&str; JenisPohon::JUMLAH] = ["rindang", "jati", "kelapa", "flamboyan", "cemara", "meranggas", "perdu", "batu"];
+/// Enam jenis pertama cukup tinggi untuk terlihat dari jauh.
+const TINGGI_JAUH: usize = 6;
 const SISI: usize = 32;
 const LEBAR: f32 = PARUH * 2.0 / SISI as f32;
 /// Sudut pandang gambar datar; harus sama dengan `jauh.vert`.
@@ -43,6 +44,7 @@ pub struct Hutan {
     sel: Vec<Sel>,
     kumpul: Vec<Vec<Salinan>>,
     datar: Vec<Salinan>,
+    corak: &'static Corak,
 }
 
 fn program(gl: &Gl, panggang: u32) -> Result<Program, String> {
@@ -71,6 +73,7 @@ impl Hutan {
             sel: vec![],
             kumpul: vec![vec![]; NAMA.len() * 2],
             datar: vec![],
+            corak: corak(0),
         })
     }
 
@@ -105,7 +108,8 @@ impl Hutan {
         Ok(())
     }
 
-    pub fn tanam(&mut self, pohon: &[Pohon]) {
+    pub fn tanam(&mut self, pohon: &[Pohon], pulau: u8) {
+        self.corak = corak(pulau);
         let nomor = |p: &Pohon| {
             let k = |v: f32| (((v + PARUH) / LEBAR) as usize).min(SISI - 1);
             k(p.z) * SISI + k(p.x)
@@ -270,6 +274,8 @@ impl Hutan {
         Self::mulai(gl, contoh);
         self.dekat.pakai(gl);
         self.dekat.f1(gl, "uTepi", if contoh { 0.05 } else { 0.5 });
+        self.dekat.f4s(gl, "uDaun", &self.corak.daun);
+        self.dekat.f4(gl, "uLapis", self.corak.lapis);
         pasang(gl, A, daun);
         for (k, s) in self.kumpul.iter().enumerate() {
             let (tinggi, jari) = jenis(k / 2).tajuk();
@@ -288,6 +294,8 @@ impl Hutan {
         self.jauh.pakai(gl);
         self.jauh.f1(gl, "uTepi", if contoh { 0.05 } else { 0.5 });
         self.jauh.f4s(gl, "uTipe", &self.tipe);
+        self.jauh.f4s(gl, "uDaun", &self.corak.daun);
+        self.jauh.f4(gl, "uLapis", self.corak.lapis);
         pasang(gl, A, l.warna.tek);
         pasang(gl, A + 1, l.arah.tek);
         unsafe {
@@ -302,5 +310,5 @@ impl Hutan {
 }
 
 fn jenis(i: usize) -> JenisPohon {
-    [JenisPohon::Rindang, JenisPohon::Jati, JenisPohon::Kelapa, JenisPohon::Flamboyan, JenisPohon::Perdu, JenisPohon::Batu][i.min(5)]
+    [JenisPohon::Rindang, JenisPohon::Jati, JenisPohon::Kelapa, JenisPohon::Flamboyan, JenisPohon::Cemara, JenisPohon::Meranggas, JenisPohon::Perdu, JenisPohon::Batu][i.min(7)]
 }

@@ -59,11 +59,17 @@ pub enum Benda {
     Menara,
     Orang,
     Perahu,
+    /// Nenek Wulan: kebaya, jarik parang, tongkat.
+    Wulan,
+    /// Raka kecil, lentera terangkat.
+    Raka,
 }
 
 impl Benda {
-    pub const NAMA: [&'static str; 16] =
-        ["tombak", "kristal", "batu", "stupa", "candi", "pohon", "akar", "lentera", "tulang", "gong", "peti", "telur", "gerbang", "menara", "orang", "perahu"];
+    pub const NAMA: [&'static str; 18] = [
+        "tombak", "kristal", "batu", "stupa", "candi", "pohon", "akar", "lentera", "tulang", "gong", "peti", "telur", "gerbang", "menara", "orang", "perahu",
+        "wulan", "raka",
+    ];
 }
 
 /// Makhluk dari `musuh.sbm`; menghadap +z, titik asal di tengah badan, jari-jari kira-kira 1.

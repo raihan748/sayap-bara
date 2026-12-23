@@ -357,7 +357,8 @@ impl Permainan {
             _ => match &self.tahap {
                 Tahap::Main(p) if p.nomor > 0 => {
                     let d = p.cari(JenisTitik::Desa, 0).map_or(Vec3::ZERO, |t| t.pos);
-                    let luar = Vec3::new(d.x, 0.0, d.z).normalize_or(Vec3::Z);
+                    let (lx, lz) = sb_dunia::arah_datang(p.nomor, (d.x, d.z));
+                    let luar = Vec3::new(lx, 0.0, lz);
                     let pos = d + luar * 260.0;
                     (Vec3::new(pos.x, p.lantai(pos.x, pos.z, 900.0).tinggi.max(d.y) + 85.0, pos.z), (-luar.x).atan2(-luar.z))
                 }
@@ -534,6 +535,9 @@ impl Permainan {
                     }
                     self.naga.ganti_sifat(sb_isi::naga(self.laga.id()).sifat);
                     self.dengan_laga(Laga::masuk);
+                    if let Some(p) = sb_isi::PULAU.get(self.nomor_pulau() as usize) {
+                        self.papan.warta(&format!("{}. {}", p.nama, p.adat));
+                    }
                     self.turuti();
                 }
                 if aksi.contains(&Aksi::Menu) {

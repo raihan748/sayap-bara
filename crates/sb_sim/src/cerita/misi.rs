@@ -320,14 +320,14 @@ impl Cerita {
                 info.sisa = Some(j.sisa.max(0.0));
                 teks
             }
-            Tujuan::Jemput { teks, .. } => {
+            Tujuan::Jemput { siapa, teks, .. } => {
                 // Berputar rendah cukup lama juga dihitung, kalau tanahnya tidak bisa didarati.
                 if jauh < 120.0 {
                     j.maju += dt;
                 }
                 // mendarat di dekatnya sudah cukup, ia yang berlari menghampiri
                 selesai = (k.di_tanah && jauh < 100.0) || j.maju > 14.0;
-                g.benda(Benda::Orang, j.sasaran, 3.0, [1.0; 4], 0.2);
+                penunggu(g, siapa, j.sasaran, k.pos, j.sejak);
                 g.benda(Benda::Lentera, j.sasaran + Vec3::Y * 7.0, 2.0, EMAS, 1.0);
                 g.tiang(j.sasaran, j.jari);
                 teks
@@ -436,5 +436,29 @@ pub(super) fn gambar_gerbang(g: &mut Kanvas, titik: &[Vec3], ke: usize) {
         let putaran = glam::Quat::from_rotation_y(maju.x.atan2(maju.z));
         let (warna, nyala) = if n == ke { (EMAS, 1.0) } else { (REDUP, 0.15) };
         g.taruh(*p, Gambar::Benda { jenis: Benda::Gerbang, pos: *p, putaran, skala: Vec3::splat(23.0), warna, nyala });
+    }
+}
+
+/// Orang yang menunggu dijemput: menghadap naga yang datang, badannya ikut bergoyang menahan rindu.
+fn penunggu(g: &mut Kanvas, siapa: &str, pos: Vec3, naga: Vec3, waktu: f32) {
+    let mut tegak = |jenis: Benda, geser: Vec3, tinggi: f32, fase: f32| {
+        let p = pos + geser;
+        let arah = naga - p;
+        let goyang = (waktu * 1.7 + fase).sin() * 0.05;
+        let putaran = glam::Quat::from_rotation_y(arah.x.atan2(arah.z)) * glam::Quat::from_rotation_z(goyang);
+        g.taruh(p, Gambar::Benda { jenis, pos: p, putaran, skala: Vec3::splat(tinggi), warna: [1.0; 4], nyala: 0.8 });
+    };
+    match siapa {
+        "Nenek Wulan" => tegak(Benda::Wulan, Vec3::ZERO, 3.2, 0.0),
+        "Raka" => tegak(Benda::Raka, Vec3::ZERO, 2.7, 0.0),
+        "Semua yang menunggu" => {
+            for i in 0..11 {
+                let a = i as f32 * 2.4;
+                let r = 3.0 + (i as f32).sqrt() * 2.6;
+                tegak(Benda::Orang, Vec3::new(a.sin() * r, 0.0, a.cos() * r), 2.7 + (i % 3) as f32 * 0.25, a);
+            }
+            tegak(Benda::Raka, Vec3::ZERO, 2.7, 0.0);
+        }
+        _ => tegak(Benda::Orang, Vec3::ZERO, 3.0, 0.0),
     }
 }

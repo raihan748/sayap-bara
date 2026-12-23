@@ -88,9 +88,9 @@ pub fn tanam(a: &Arunika, tinggi: &[f32], bahan: &[u8], ciri: &[[u8; 4]], rumah:
     hasil
 }
 
-/// Tanaman enam pulau lain: jenis yang sama, takaran dan tempatnya berbeda.
-pub fn tanam_lain(derau: &Derau, nomor: u8, tinggi: &[f32], bahan: &[u8], desa: (f32, f32, f32)) -> Vec<Pohon> {
-    use JenisPohon::{Batu, Flamboyan, Jati, Kelapa, Perdu, Rindang};
+/// Tanaman enam pulau lain: jenis, takaran, dan tempatnya berbeda.
+pub fn tanam_lain(derau: &Derau, nomor: u8, tinggi: &[f32], bahan: &[u8], desa: (f32, f32, f32), rumah: &[Rumah]) -> Vec<Pohon> {
+    use JenisPohon::{Batu, Cemara, Flamboyan, Jati, Kelapa, Meranggas, Perdu, Rindang};
     let mut r = Acak::baru(4242 + u32::from(nomor));
     let mut hasil = Vec::with_capacity(8_000);
     let m = (N as f32 * SEL / JARAK) as i32;
@@ -101,7 +101,7 @@ pub fn tanam_lain(derau: &Derau, nomor: u8, tinggi: &[f32], bahan: &[u8], desa: 
             let (u, s, putar, rona, pilih) = (r.f(), 0.75 + r.f() * 0.6, r.f() * TAU, r.f(), r.f());
             let h = baca_tinggi(tinggi, x, z);
             let vd = (x - desa.0).hypot(z - desa.1);
-            if h < 1.6 || vd < 55.0 || hasil.len() >= 15_000 {
+            if h < 1.6 || vd < 14.0 || hasil.len() >= 15_000 {
                 continue;
             }
             let t = |dx: f32, dz: f32| baca_tinggi(tinggi, x + dx, z + dz);
@@ -114,20 +114,28 @@ pub fn tanam_lain(derau: &Derau, nomor: u8, tinggi: &[f32], bahan: &[u8], desa: 
             }
             let rimbun = f32::from(b[2]) / 255.0;
             let acak = halus(0.1, 0.45, derau.d2(x / 190.0 + 5.0, z / 190.0));
-            let jenis = if vd < 170.0 {
-                // sela rumah: hanya di luar lingkar rumah
-                (vd > 122.0 && u < 0.1).then_some(if nomor == 3 { Jati } else if nomor == 4 { Perdu } else { Kelapa })
+            let jenis = if vd < 185.0 {
+                // sela rumah: tidak pernah menimpa atap atau halaman tengah
+                let lega = || rumah.iter().all(|q| (q.x - x).hypot(q.z - z) > q.jenis.ukuran()[0].max(q.jenis.ukuran()[1]) * q.skala + 3.0);
+                let rapat = halus(40.0, 130.0, vd) * if nomor == 1 { 0.05 } else { 0.17 };
+                (u < rapat && lega()).then_some(match nomor {
+                    3 => if pilih < 0.85 { Cemara } else { Batu },
+                    4 => if pilih < 0.4 { Cemara } else if pilih < 0.75 { Meranggas } else { Perdu },
+                    5 => if pilih < 0.4 { Rindang } else if pilih < 0.75 { Cemara } else { Perdu },
+                    6 => if pilih < 0.6 { Flamboyan } else { Meranggas },
+                    _ => if pilih < 0.75 { Kelapa } else { Perdu },
+                })
             } else {
                 match nomor {
                     1 if rimbun > 0.3 => (u < 0.5).then_some(if pilih < 0.7 { Kelapa } else { Perdu }),
                     1 => (u < 0.012).then_some(Batu),
                     2 if h < 8.0 => (u < 0.2).then_some(Kelapa),
                     2 => (u < 0.15 + rimbun * 0.55).then_some(if pilih < 0.6 { Rindang } else { Perdu }),
-                    3 if u < rimbun * 0.45 => Some(Jati),
+                    3 if u < rimbun * 0.5 => Some(Cemara),
                     3 => (u > 0.988).then_some(Batu),
-                    4 => (u < 0.02 + acak * 0.06).then_some(if pilih < 0.65 { Batu } else { Perdu }),
-                    5 => (u < rimbun * 0.6 + 0.04).then_some(if pilih < 0.45 { Jati } else if pilih < 0.75 { Rindang } else { Perdu }),
-                    _ => (u < rimbun * 0.3 + 0.015).then_some(if pilih < 0.4 { Jati } else if pilih < 0.62 { Flamboyan } else { Batu }),
+                    4 => (u < 0.025 + acak * 0.10).then_some(if pilih < 0.4 { Batu } else if pilih < 0.85 { Meranggas } else { Perdu }),
+                    5 => (u < rimbun * 0.6 + 0.04).then_some(if pilih < 0.3 { Jati } else if pilih < 0.55 { Cemara } else if pilih < 0.8 { Rindang } else { Perdu }),
+                    _ => (u < rimbun * 0.3 + 0.015).then_some(if pilih < 0.3 { Meranggas } else if pilih < 0.62 { Flamboyan } else if pilih < 0.72 { Jati } else { Batu }),
                 }
             };
             if let Some(jenis) = jenis {

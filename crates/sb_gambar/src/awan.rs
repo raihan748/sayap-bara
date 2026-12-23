@@ -1,10 +1,11 @@
 //! Awan gumpal. Bentuk dan arah permukaannya dipanggang sekali, lalu tiap awan cukup satu papan
 //! yang tetap bereaksi pada arah matahari.
+use crate::corak::{CorakAwan, corak};
 use crate::gl::*;
 use glam::Vec3;
 use glow::HasContext;
 use sb_kontrak::Acak;
-use sb_kontrak::hitung::campur;
+use sb_kontrak::hitung::{campur, halus};
 
 const KOLOM: i32 = 2;
 const BARIS: i32 = 4;
@@ -27,6 +28,7 @@ pub struct Awan {
     atlas: Sasaran,
     daftar: Vec<Gumpal>,
     data: Vec<([f32; 4], [f32; 4])>,
+    corak: &'static CorakAwan,
 }
 
 impl Awan {
@@ -36,32 +38,28 @@ impl Awan {
         let vao = larik(gl)?;
         let isi = penyangga(gl, glow::ARRAY_BUFFER, &[], false)?;
         atribut(gl, isi, 32, 1, &[(0, 4, glow::FLOAT, 0, Baca::Biasa), (1, 4, glow::FLOAT, 16, Baca::Biasa)]);
-        let mut r = Acak::baru(505);
-        let daftar = (0..64)
-            .map(|k| {
-                // kisi 8×8 yang digoyang supaya langit tidak pernah kosong atau menumpuk
-                let (a, b) = ((k % 8) as f32, (k / 8) as f32);
-                let besar = r.f().powf(1.6);
-                Gumpal {
-                    pos: Vec3::new((a + r.f() * 0.9) / 8.0 * LEBAR, campur(420.0, 760.0, r.f()) + besar * 90.0, (b + r.f() * 0.9) / 8.0 * LEBAR - LEBAR * 0.5),
-                    lebar: campur(330.0, 980.0, besar),
-                    ragam: (r.f() * (KOLOM * BARIS) as f32) as u32,
-                    cermin: if r.f() < 0.5 { -1.0 } else { 1.0 },
-                }
-            })
-            .collect();
-        Ok(Self { prog, vao, isi, atlas, daftar, data: vec![] })
+        let c = &corak(0).awan;
+        Ok(Self { prog, vao, isi, atlas, daftar: sebar(c), data: vec![], corak: c })
+    }
+
+    pub fn siapkan(&mut self, pulau: u8) {
+        self.corak = &corak(pulau).awan;
+        self.daftar = sebar(self.corak);
     }
 
     pub fn gambar(&mut self, gl: &Gl, kam: Vec3, geser: f32, hitung: &Hitung) {
         self.data.clear();
         for g in &self.daftar {
             let x = (g.pos.x + geser).rem_euclid(LEBAR) - LEBAR * 0.5;
-            self.data.push(([x, g.pos.y, g.pos.z, g.lebar], [(g.ragam as i32 % KOLOM) as f32, (g.ragam as i32 / KOLOM) as f32, g.cermin, 0.0]));
+            // awan rendah yang hanyut ke atas kampung ikut naik melewatinya
+            let naik = halus(self.corak.kosong, self.corak.kosong * 0.55, x.hypot(g.pos.z)) * (620.0 - g.pos.y).max(0.0);
+            self.data.push(([x, g.pos.y + naik, g.pos.z, g.lebar], [(g.ragam as i32 % KOLOM) as f32, (g.ragam as i32 / KOLOM) as f32, g.cermin, 0.0]));
         }
         let jauh = |p: &([f32; 4], [f32; 4])| (Vec3::new(p.0[0], p.0[1], p.0[2]) - kam).length_squared();
         self.data.sort_by(|a, b| jauh(b).total_cmp(&jauh(a)));
         self.prog.pakai(gl);
+        self.prog.f4(gl, "uRona", self.corak.warna);
+        self.prog.f4(gl, "uBentuk", [self.corak.pipih, self.corak.jenjang, 0.0, 0.0]);
         pasang(gl, A, self.atlas.tek);
         unsafe {
             gl.bind_vertex_array(Some(self.vao));
@@ -71,6 +69,23 @@ impl Awan {
         }
         hitung.tambah(self.data.len() as u32 * 2);
     }
+}
+
+fn sebar(c: &CorakAwan) -> Vec<Gumpal> {
+    let mut r = Acak::baru(505);
+    (0..c.banyak)
+        .map(|k| {
+            // kisi 8×8 yang digoyang supaya langit tidak pernah kosong atau menumpuk
+            let (a, b) = ((k * 64 / c.banyak % 8) as f32, (k * 64 / c.banyak / 8) as f32);
+            let besar = r.f().powf(1.6);
+            Gumpal {
+                pos: Vec3::new((a + r.f() * 0.9) / 8.0 * LEBAR, campur(c.tinggi[0], c.tinggi[1], r.f()) + besar * 90.0, (b + r.f() * 0.9) / 8.0 * LEBAR - LEBAR * 0.5),
+                lebar: campur(c.lebar[0], c.lebar[1], besar),
+                ragam: (r.f() * (KOLOM * BARIS) as f32) as u32,
+                cermin: if r.f() < 0.5 { -1.0 } else { 1.0 },
+            }
+        })
+        .collect()
 }
 
 fn datar(d: &[([f32; 4], [f32; 4])]) -> Vec<[f32; 8]> {

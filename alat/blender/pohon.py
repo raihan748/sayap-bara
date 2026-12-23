@@ -346,6 +346,32 @@ def kelapa():
     return buat(15, 6, 7), buat(8, 2, 4)
 
 
+def cemara():
+    """Cemara gunung: tajuk bertingkat mengerucut."""
+    r = random.Random(33)
+    R = [(Vector((0, 0, -.5)), None, .42), (Vector((0, 0, .6)), 0, .27), (Vector((.12, .05, 6.0)), 1, .18), (Vector((0, 0, 12.0)), 2, .06)]
+    g = [(Vector((0, 0, 2.4 + k * 1.62)), (j, j, .95)) for k, j in enumerate((2.55, 2.3, 1.95, 1.6, 1.2, .85, .5))]
+    tengah, jari = (0, 0, 6.6), (3.0, 3.0, 6.6)
+    rona = ((.42, .60, .44), (.78, .92, .70))
+    a = siap(tajuk("t", g, 104, 2.05, 1, rona, r, .7), tengah, jari, batang("b", R, COKLAT, 40))
+    b = siap(tajuk("t", g, 32, 3.2, 1, rona, r, .6), tengah, jari, batang("b", R[:3], COKLAT, 14))
+    return a, b
+
+
+def meranggas():
+    """Pohon mati tanpa daun."""
+    r = random.Random(12)
+    R, U = bercabang(r, 3.4, 5, 3.0, .30, .95, .7)
+    for e in list(U):
+        i = next(k for k, q in enumerate(R) if q[0] == e)
+        for s in (-1, 1):
+            a = math.atan2(e.y, e.x) + s * .7
+            R.append((e + Vector((math.cos(a) * 1.0, math.sin(a) * 1.0, r.uniform(.5, 1.3))), i, .03))
+    w = (linear("#3a322d"), linear("#8a7d70"))
+    f = lambda n: urai(batang("b", R if n > 100 else R[:9], w, n), lambda P, N: np.clip(.4 + .6 * halus_np(0, 2, P[:, 2]), .3, 1))
+    return f(230), f(70)
+
+
 def perdu():
     r = random.Random(14)
     g = [(Vector((0, 0, .75)), (1.35, 1.35, .95)), (Vector((.8, .3, .5)), (.9, .9, .7))]
@@ -388,7 +414,7 @@ if __name__ == "__main__":
     atlas()
     bersih()
     daftar = []
-    for nama, f in (("rindang", rindang), ("jati", jati), ("kelapa", kelapa), ("flamboyan", flamboyan), ("perdu", perdu), ("batu", batu)):
+    for nama, f in (("rindang", rindang), ("jati", jati), ("kelapa", kelapa), ("flamboyan", flamboyan), ("cemara", cemara), ("meranggas", meranggas), ("perdu", perdu), ("batu", batu)):
         for k, d in enumerate(f()):
             d["nama"] = f"{nama}_{k}"
             daftar.append(d)

@@ -1,4 +1,4 @@
-"""16 benda padat: tegak ke +y, titik asal di dasar, ukuran sekitar 1 meter. Koordinat game seperti musuh.py."""
+"""Benda padat dan tokoh: tegak ke +y, titik asal di dasar, ukuran sekitar 1 meter. Koordinat game seperti musuh.py."""
 import os
 import sys
 
@@ -168,15 +168,204 @@ def menara(R):
     R.lempeng([(-.045, .2, .16), (.045, .2, .16), (.045, .34, .15), (0, .38, .15), (-.045, .34, .15)], (0, 0, .03), HITAM)
 
 
-def orang(R):
+KULIT, KULIT_TUA, UBAN = linear("#cf9263"), linear("#c08558"), linear("#dcd6ce")
+SOGAN, GADING, KEBAYA, LURIK = linear("#6a4026"), linear("#e8d6ae"), linear("#7f9cc0"), linear("#8c6a48")
+NILA_KAIN, LUSUH, TAMBAL = linear("#2c3f6b"), linear("#c2ab84"), linear("#7d8a6a")
+
+
+def badan(R, ring, n, warna, bahan=POLOS, tutup=(True, True)):
+    """Kulit lonjong: ring = (y, jari x, jari z, geser x, geser z); `warna(k, i)` per bidang supaya bisa bermotif."""
+    V = [[R.bm.verts.new(B((gx + rx * math.sin(k / n * math.tau), y, gz + rz * math.cos(k / n * math.tau)))) for k in range(n)] for y, rx, rz, gx, gz in ring]
+    M = []
+    for i, (a, b) in enumerate(zip(V, V[1:])):
+        for k in range(n):
+            q = (k + 1) % n
+            w = warna(k, i) if callable(warna) else warna
+            u = [(k * .09, ring[i][0]), ((k + 1) * .09, ring[i][0]), ((k + 1) * .09, ring[i + 1][0]), (k * .09, ring[i + 1][0])]
+            M.append(R.muka([a[k], a[q], b[q], b[k]], w, bahan, uv=u, licin=True))
+    for r, t, i in ((V[0][::-1], tutup[0], 0), (V[-1], tutup[1], len(ring) - 2)):
+        if t:
+            M.append(R.muka(r, warna(0, i) if callable(warna) else warna, bahan))
+    bmesh.ops.recalc_face_normals(R.bm, faces=M)
+
+
+def pita(R, titik, lebar, warna, tebal=.012):
+    """Selendang: pita mengikuti titik; `warna(i)` per ruas."""
+    P, l, M = [Vector(p) for p in titik], Vector(lebar) / 2, []
+    V = []
+    for i, p in enumerate(P):
+        arah = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        t = arah.cross(l).normalized() * tebal / 2
+        V.append([R.bm.verts.new(B(q)) for q in (p - l - t, p + l - t, p + l + t, p - l + t)])
+    for i, (a, b) in enumerate(zip(V, V[1:])):
+        for k in range(4):
+            q = (k + 1) % 4
+            M.append(R.muka([a[k], a[q], b[q], b[k]], warna(i)))
+    M += [R.muka(V[0][::-1], warna(0)), R.muka(V[-1], warna(len(P) - 2))]
+    bmesh.ops.recalc_face_normals(R.bm, faces=M)
+
+
+def tangan(R, bahu, siku, tapak, lengan, kulit, r, sampai=1.0, sisi=6):
+    """Lengan baju sampai sebagian hasta, lalu kulit dan telapak dengan ibu jari."""
+    a, b, c = Vector(bahu), Vector(siku), Vector(tapak)
+    m = b + (c - b) * sampai
+    dalam = Vector((a.x * .55, a.y + .012, a.z))
+    R.pipa([dalam, a, b, m], [r * .95, r * 1.18, r * .92, r * 1.02], lengan, sisi)
+    R.pipa([b + (c - b) * max(0, sampai - .15), c], [r * .72, r * .6], kulit, sisi)
+    R.bola(c, (r * .78, r * .9, r * .78), kulit, sisi, 4)
+
+
+def wajah(R, c, r, kulit, rambut, tua):
+    """Wajah lembut: alis, mata, hidung kecil, dan senyum tipis."""
+    x, y, z = c
+    rx, ry, rz = r
+    R.bola(c, r, kulit, 12, 8)
+    # permukaan muka pada (u, v) dalam satuan jari-jari
+    P = lambda u, v, d=0.0: (x + rx * u, y + ry * v, z + rz * math.sqrt(max(0, 1 - u * u - v * v)) + d)
+    R.bola(P(0, -.16, .002), (rx * .15, ry * .13, rz * .15), kulit, 6, 4)
     for s in (-1, 1):
-        R.pipa([(s * .08, 0, .02), (s * .07, .42, 0)], [.045, .065], HITAM, 6)
-        R.pipa([(s * .16, .72, 0), (s * .24, .55, .03), (s * .23, .4, .08)], [.045, .035, .03], BATA, 5)
-    R.rangkai(lingkar([(.17, .26), (.11, .5)], 8), MERAH)
-    R.pipa([(0, .46, 0), (0, .62, 0), (0, .76, 0)], [.11, .14, .09], TULANG, 8)
-    R.bola((0, .87, 0), .11, BATA, 9, 6)
-    R.rangkai(lingkar([(.24, .92), (.09, 1.0), (0, 1.05)], 10), EMAS, JERAMI)
-    mata(R, .04, .88, .1, .015, HITAM)
+        R.bola((x + s * rx * .98, y - ry * .05, z), (rx * .14, ry * .22, rz * .2), kulit, 6, 4)
+        R.bola(P(s * .50, -.26, -.006), (rx * .20, ry * .14, rz * .10), campur(kulit, linear("#d2705a"), .45), 5, 3)
+        if tua:
+            # mata menyipit karena tersenyum
+            R.pipa([P(s * .20, .06, .002), P(s * .29, .13, .003), P(s * .40, .14, .002), P(s * .50, .05, .001)], [.0035, .006, .006, .003], HITAM, 4)
+            for q in (.02, -.06):
+                R.pipa([P(s * .60, q + .05, 0), P(s * .70, q, 0)], [.003, .002], campur(kulit, HITAM, .35), 4)
+        else:
+            R.bola(P(s * .34, .04, -.004), (rx * .125, ry * .165, rz * .10), HITAM, 7, 4)
+            R.bola(P(s * .34 + .045, .10, .007), rx * .04, PUTIH, 4, 3)
+        naik = .02 if tua else .10
+        R.pipa([P(s * .18, .31 + naik, .002), P(s * .34, .36, .003), P(s * .52, .28 - naik * .3, .001)], [.004, .0065, .003], rambut, 4)
+    R.pipa([P(-.20, -.44, .001), P(-.08, -.50, .002), P(.08, -.50, .002), P(.20, -.44, .001)], [.003, .0055, .0055, .003], linear("#7a3b30"), 4)
+
+
+def lentera_kecil(R, c, s):
+    """Lentera tangan; `c` titik gantungnya."""
+    x, y, z = c
+    P = lambda r, h, n=6: [(x + r * s * math.cos(k / n * math.tau), y + h * s, z + r * s * math.sin(k / n * math.tau)) for k in range(n)]
+    R.rangkai([P(.36, -1.42), P(.36, -1.32)], KAYU_TUA_, KAYU)
+    R.rangkai([P(.24, -1.32), P(.31, -1.12), P(.31, -.72), P(.24, -.52)], MATA, pijar=1.0)
+    for k in range(6):
+        a = (k + .5) / 6 * math.tau
+        R.pipa([(x + r * s * math.cos(a), y + h * s, z + r * s * math.sin(a)) for r, h in ((.30, -1.32), (.30, -.52))], .025 * s, KAYU_TUA_, 4, KAYU)
+    R.rangkai([P(.46, -.52), P(.22, -.30), [(x, y - .2 * s, z)]], MERAH)
+    R.cincin((x, y - .10 * s, z), .10 * s, .025 * s, EMAS, 8, 3)
+
+
+def orang(R):
+    """Warga: caping, baju lurik, sarung, dan lentera kecil."""
+    for s in (-1, 1):
+        R.pipa([(s * .055, .02, .01), (s * .055, .16, 0), (s * .06, .32, 0)], [.03, .034, .045], KULIT, 6)
+        R.bola((s * .056, .02, .035), (.032, .022, .06), KULIT, 6, 4)
+    kotak = lambda k, i: GADING if (k % 4 == 0) != (i % 3 == 1) else (MERAH if k % 4 != 2 else NILA_TUA)
+    badan(R, [(.17, .125, .105, 0, 0), (.24, .125, .108, 0, 0), (.31, .122, .105, 0, 0), (.38, .118, .10, 0, 0), (.45, .112, .092, 0, 0)], 12, kotak)
+    badan(R, [(.41, .128, .10, 0, 0), (.50, .108, .085, 0, 0), (.62, .125, .09, 0, .005), (.70, .11, .075, 0, .01), (.745, .045, .042, 0, .012)], 12, lambda k, i: GADING if k % 2 else LURIK, tutup=(True, False))
+    R.pipa([(0, .72, .012), (0, .79, .018)], .036, KULIT, 7)
+    tangan(R, (.115, .695, .01), (.17, .57, .03), (.155, .47, .13), LURIK, KULIT, .036, .55, 5)
+    tangan(R, (-.115, .695, .01), (-.165, .56, 0), (-.16, .44, .04), LURIK, KULIT, .036, .55, 5)
+    R.bola((0, .855, .025), (.078, .09, .08), KULIT, 9, 6)
+    for s in (-1, 1):
+        R.bola((s * .027, .858, .1), (.0095, .014, .007), HITAM, 5, 3)
+    R.rangkai(lingkar([(.215, .885), (.205, .90), (.10, .965), (.035, 1.015), (0, 1.03)], 12, c=(0, 0, .015)), lambda t: campur(linear("#c79a52"), linear("#ecd59a"), t), JERAMI)
+    R.cincin((0, .888, .015), .21, .008, KAYU_, 12, 3, tegak=False)
+    lentera_kecil(R, (.158, .455, .14), .15)
+
+
+def wulan(R):
+    """Nenek Wulan: kebaya, jarik parang, selendang, sanggul dengan tusuk konde, tongkat."""
+    for s in (-1, 1):
+        R.bola((s * .05, .018, .055), (.036, .02, .068), KULIT_TUA, 8, 4)
+        R.pipa([(s * .05 - .03, .034, .075), (s * .05, .045, .08), (s * .05 + .03, .034, .075)], .007, KAYU_TUA_, 4)
+    # jarik: garis parang menyerong mengelilingi kain
+    def parang(k, i):
+        j = (k + i) % 5
+        return GADING if j == 0 else (campur(SOGAN, HITAM, .45) if j == 1 else SOGAN)
+    n = 9
+    kain = []
+    for q in range(n + 1):
+        t = q / n
+        kain.append((.022 + .43 * t, .112 + .022 * math.sin(t * 2.6) , .100 + .022 * math.sin(t * 2.6), 0, .012 - .02 * t))
+    badan(R, kain, 20, parang)
+    # wiru: lipatan di muka
+    for q in range(3):
+        pita(R, [(.012 + q * .017, y, z) for y, z in ((.44, .118 + q * .004), (.25, .134 + q * .004), (.028, .118 + q * .006))], (.017, 0, .004), lambda i, q=q: GADING if q % 2 == 0 else SOGAN, .008)
+    # kebaya membungkuk ke depan
+    keb = [(.385, .146, .136, 0, -.006), (.43, .139, .128, 0, -.006), (.51, .114, .100, 0, .0), (.60, .122, .102, 0, .018), (.675, .122, .092, 0, .036), (.72, .098, .070, 0, .050), (.75, .045, .044, 0, .062)]
+    badan(R, keb, 16, lambda k, i: GADING if i == 0 else (campur(KEBAYA, PUTIH, .38) if (k * 3 + i * 5) % 11 == 0 else KEBAYA))
+    # kutubaru dan tepi kerah
+    pita(R, [(0, .735, .100), (0, .68, .130), (0, .60, .1235), (0, .52, .102)], (.055, 0, 0), lambda i: campur(MERAH, SOGAN, .35), .01)
+    for s in (-1, 1):
+        R.pipa([(s * .030, .756, .085), (s * .046, .71, .118), (s * .038, .62, .126), (s * .022, .52, .106), (s * .03, .44, .126), (s * .045, .385, .130)], .0085, GADING, 4)
+    for y, z in ((.665, .140), (.60, .132), (.535, .112)):
+        R.bola((0, y, z), .0095, EMAS, 4, 3)
+    R.pipa([(0, .735, .06), (0, .79, .082)], [.036, .034], KULIT_TUA, 9)
+    # tangan kanan di tongkat, tangan kiri memegang ujung selendang
+    tangan(R, (.112, .69, .04), (.182, .575, .055), (.178, .555, .175), KEBAYA, KULIT_TUA, .037, .82)
+    tangan(R, (-.112, .69, .04), (-.176, .57, .045), (-.072, .535, .150), KEBAYA, KULIT_TUA, .037, .80)
+    R.cincin((.1782, .558, .152), .026, .006, EMAS, 8, 3)
+    R.pipa([(.205, 0, .20), (.192, .30, .19), (.18, .56, .178), (.176, .66, .172), (.170, .70, .150), (.166, .69, .118)], [.013, .014, .016, .018, .019, .013], KAYU_, 7, KAYU)
+    # selendang di bahu kiri, menjuntai di muka dan punggung
+    sel = [(-.082, .50, -.100), (-.086, .60, -.076), (-.086, .69, -.044), (-.084, .742, .012), (-.082, .728, .092), (-.082, .66, .128), (-.080, .58, .128), (-.076, .50, .140), (-.074, .40, .146), (-.076, .31, .146)]
+    pita(R, [(x, y + .02 - .19 * max(0, 1 - i / 2), z - .012 * max(0, 1 - i)) for i, (x, y, z) in enumerate(sel)], (.074, 0, .012), lambda i: EMAS if i in (0, 8) else (MERAH if i % 2 else campur(MERAH, HITAM, .3)), .014)
+    for q in range(4):
+        R.pipa([(-.104 + q * .0185, .312, .146), (-.104 + q * .0185, .275, .148)], [.005, .004], EMAS, 3)
+    # kepala
+    c = (0, .858, .108)
+    wajah(R, c, (.077, .088, .080), KULIT_TUA, UBAN, True)
+    R.bola((0, .878, .092), (.0845, .083, .080), UBAN, 12, 7)
+    for s in (-1, 1):
+        R.bola((s * .040, .925, .140), (.046, .030, .036), UBAN, 6, 4)
+        R.pipa([(s * .03, .945, .150), (s * .066, .915, .128), (s * .082, .87, .085), (s * .055, .855, .025)], [.006, .010, .009, .004], campur(UBAN, HITAM, .22), 4)
+        R.bola((s * .078, .825, .112), .0105, EMAS, 4, 3)
+    R.bola((0, .862, -.002), (.060, .056, .046), UBAN, 9, 5)
+    R.cincin((0, .862, -.008), .040, .013, campur(UBAN, HITAM, .18), 9, 3)
+    R.pipa([(-.085, .905, -.008), (.075, .845, -.012)], [.005, .004], EMAS, 5)
+    R.bola((-.090, .907, -.008), .0145, EMAS, 6, 4)
+    for q in range(3):
+        R.bola((.05 + q * .012, .895 - q * .014, .004 - q * .010), .0115, PUTIH, 5, 3)
+
+
+def raka(R):
+    """Raka kecil: udeng, baju lusuh bertambal, sarung kotak, lentera terangkat."""
+    for s in (-1, 1):
+        R.pipa([(s * .052, .022, .004), (s * .054, .12, .004), (s * .056, .20, .006), (s * .058, .32, 0)], [.026, .033, .031, .042], KULIT, 7)
+        R.bola((s * .054, .021, .034), (.032, .023, .058), KULIT, 7, 4)
+        for q in range(3):
+            R.bola((s * .054 + (q - 1) * .018, .015, .088 - abs(q - 1) * .004), .0095, KULIT, 4, 3)
+    # sarung kotak, digulung di pinggang
+    def kotak(k, i):
+        a, b = k % 4 == 0, i % 3 == 0
+        return GADING if a and b else (campur(NILA_KAIN, GADING, .5) if a or b else (campur(NILA_KAIN, MERAH, .75) if (k // 4 + i // 3) % 2 else NILA_KAIN))
+    badan(R, [(.165 + .275 * q / 8 + (.008 * math.sin(1.3) if q == 0 else 0), .126 - .016 * q / 8, .108 - .014 * q / 8, .004 * math.sin(q), .004) for q in range(9)], 20, kotak)
+    R.cincin((0, .442, .002), .103, .019, campur(NILA_KAIN, MERAH, .4), 14, 3, tegak=False)
+    R.bola((.035, .445, .108), (.030, .024, .020), campur(NILA_KAIN, GADING, .25), 8, 5)
+    pita(R, [(.040, .44, .112), (.052, .38, .122), (.050, .32, .128)], (.036, 0, .004), lambda i: GADING if i else NILA_KAIN, .008)
+    # baju lusuh, kebesaran, ada tambalan
+    badan(R, [(.425, .124, .104, 0, 0), (.47, .118, .098, 0, .0), (.55, .110, .088, 0, .002), (.62, .112, .084, 0, .004), (.665, .096, .068, 0, .006), (.695, .044, .042, 0, .01)], 16, lambda k, i: campur(LUSUH, SOGAN, .30) if i == 0 or (k * 5 + i * 7) % 13 == 0 else LUSUH)
+    R.lempeng([(-.078, .50, .078), (-.030, .495, .099), (-.026, .553, .092), (-.074, .558, .071)], (0, 0, .008), TAMBAL)
+    for a, b in (((-.080, .53, .078), (-.066, .53, .087)), ((-.052, .492, .096), (-.050, .508, .094)), ((-.024, .53, .100), (-.036, .53, .096))):
+        R.pipa([a, b], .0028, GADING, 4)
+    R.pipa([(-.032, .692, .042), (0, .645, .086), (.032, .692, .042)], .007, SOGAN, 5)
+    R.pipa([(0, .68, .012), (0, .73, .018)], [.034, .032], KULIT, 9)
+    # tangan kanan mengangkat lentera, kiri sedikit terbuka
+    tangan(R, (.100, .640, .008), (.186, .690, .050), (.190, .850, .105), LUSUH, KULIT, .034, .30)
+    tangan(R, (-.100, .640, .008), (-.158, .530, .012), (-.178, .425, .060), LUSUH, KULIT, .034, .30)
+    lentera_kecil(R, (.190, .845, .128), .165)
+    # kepala besar anak-anak
+    c = (0, .820, .024)
+    wajah(R, c, (.092, .097, .090), KULIT, HITAM, False)
+    R.bola((0, .834, .006), (.097, .096, .087), HITAM, 12, 6)
+    for q in range(5):
+        a = -.9 + q * .45
+        R.pipa([(math.sin(a) * .084, .892, .014 + math.cos(a) * .074), (math.sin(a) * .088, .862, .020 + math.cos(a) * .082)], [.014, 0], HITAM, 5)
+    # udeng: lilitan kain, simpul di muka, ujung segitiga naik
+    motif = lambda k, i: EMAS if i == 0 else (campur(MERAH, HITAM, .15) if (k + i) % 4 else GADING)
+    badan(R, [(.868, .100, .094, 0, .008), (.880, .104, .098, 0, .006), (.905, .103, .096, 0, .002), (.930, .094, .086, 0, -.002), (.944, .078, .070, 0, -.004)], 18, motif)
+    R.lempeng([(-.030, .915, .095), (.030, .915, .095), (.052, .975, .080), (.004, 1.012, .066), (-.040, .968, .080)], (0, 0, .014), campur(MERAH, HITAM, .10))
+    R.pipa([(-.040, .968, .086), (.004, 1.012, .073), (.052, .975, .086)], .0055, EMAS, 5)
+    R.bola((0, .905, .108), (.022, .017, .014), MERAH, 8, 5)
+    for s in (-1, 1):
+        pita(R, [(s * .012, .905, .112), (s * .034, .892, .110), (s * .050, .868, .104)], (0, .020, .0), lambda i: EMAS if i else MERAH, .006)
 
 
 def perahu(R):
@@ -193,7 +382,7 @@ def perahu(R):
     R.lempeng([(0, .96, .12), (0, .42, .56), (0, .42, .14)], (.015, 0, 0), MERAH)
 
 
-BENDA = [(f.__name__, f) for f in (tombak, kristal, batu, stupa, candi, pohon, akar, lentera, tulang, gong, peti, telur, gerbang, menara, orang, perahu)]
+BENDA = [(f.__name__, f) for f in (tombak, kristal, batu, stupa, candi, pohon, akar, lentera, tulang, gong, peti, telur, gerbang, menara, orang, perahu, wulan, raka)]
 
 if __name__ == "__main__":
     ekspor("benda", BENDA, .35)

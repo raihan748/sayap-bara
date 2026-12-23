@@ -19,7 +19,7 @@ SUMBER = os.path.join(AKAR, "model", "sumber")
 JADI = os.path.join(AKAR, "model", "jadi")
 
 # nomor lapisan tekstur rincian; harus sama dengan sb_gambar/src/tekstur.rs
-POLOS, RUMPUT, BATU, TANAH, HUTAN, SAWAH, SISIK, KAYU, JERAMI = -1, 0, 1, 2, 3, 4, 5, 6, 7
+POLOS, RUMPUT, BATU, TANAH, HUTAN, SAWAH, SISIK, KAYU, JERAMI, UKIRAN, TENUN = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
 
 
 def bersih():

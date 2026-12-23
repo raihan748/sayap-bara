@@ -4,6 +4,7 @@
 //! Kanal alfa kanvas bukan tembus pandang, melainkan kekuatan cahaya untuk bloom.
 mod awan;
 mod cahaya;
+mod corak;
 mod gerak;
 mod gl;
 mod langit;

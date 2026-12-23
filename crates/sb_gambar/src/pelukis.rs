@@ -132,19 +132,20 @@ impl Pelukis {
     }
 
     pub fn siapkan_pulau(&mut self, p: &Pulau) -> Result<(), String> {
-        self.hutan.tanam(&p.pohon);
-        self.desa.bangun(&p.rumah);
+        self.hutan.tanam(&p.pohon, p.nomor);
+        self.desa.bangun(&p.rumah, p.nomor);
+        self.awan.siapkan(p.nomor);
         self.langit.siapkan(&self.gl, p.nomor)?;
         self.laut.siapkan(&self.gl, p.nomor)?;
         self.medan.siapkan(&self.gl, p)
     }
 
-    /// Terima berkas model `pohon` atau `rumah`.
+    /// Terima berkas model `pohon`, `rumah`, `adat`, `benda`, `musuh`, atau salah satu naga.
     pub fn pasang_model(&mut self, nama: &str, isi: &[u8]) -> Result<(), String> {
         let m = Model::baca(isi).map_err(|e| format!("{nama}: {e}"))?;
         match nama {
             "pohon" => self.hutan.pasang(&self.gl, &m),
-            "rumah" => self.desa.pasang(&self.gl, &m),
+            "rumah" | "adat" => self.desa.pasang(&self.gl, &m),
             "benda" | "musuh" => self.sosok.pasang(&self.gl, nama, &m),
             _ => self.naga.pasang(&self.gl, nama, &m),
         }
@@ -185,6 +186,11 @@ impl Pelukis {
     pub fn gambar(&mut self, a: &Adegan) {
         let gl = self.gl.clone();
         let gl = &gl;
+        let mut semua = a.gambar.to_vec();
+        if self.mutu != Mutu::Rendah && self.lewati & 128 == 0 {
+            self.desa.asap(a.kam, a.waktu, &mut semua);
+        }
+        let a = &Adegan { gambar: &semua, ..*a };
         self.hitung.nol();
         let s = Suasana::pada(a.jam, a.pulau);
         let proyeksi = glam::camera::rh::proj::opengl::perspective(a.fov, self.aspek(), 0.6, 14_000.0);

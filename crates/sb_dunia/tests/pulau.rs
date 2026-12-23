@@ -228,3 +228,41 @@ fn tujuh_pulau() {
         }
     }
 }
+
+#[test]
+fn tiap_pulau_memakai_bangunan_budayanya_sendiri() {
+    use JenisRumah::*;
+    let ciri: [&[JenisRumah]; 7] = [
+        &[Joglo, Penjor, Meru, Umbul],
+        &[Uma, UmaKecil, Kubur, Candi, Tenun],
+        &[Bugis, Bajo, Pinisi],
+        &[Honai, Hunila, Pagar],
+        &[Gadang, Rangkiang, Bolon],
+        &[Tongkonan, Alang, Lamin, Enggang],
+        &[Kelir, Gunungan, Wayang, Bentar],
+    ];
+    for (n, ciri) in ciri.into_iter().enumerate() {
+        let p = Pembangun::untuk(n as u8).jadi();
+        for j in ciri {
+            assert!(p.rumah.iter().any(|r| r.jenis == *j), "pulau {n} tidak punya {j:?}");
+        }
+        for r in &p.rumah {
+            let h = p.tanah(r.x, r.z);
+            assert!(r.y <= h.max(0.0) + 0.6, "pulau {n}: melayang {r:?} di atas {h}");
+            assert!(matches!(r.jenis, Bajo | Pinisi) || h > 0.8, "pulau {n}: di air {r:?}");
+        }
+    }
+    // tongkonan menghadap utara, alang berhadapan dengannya
+    let mega = Pembangun::untuk(5).jadi();
+    for r in &mega.rumah {
+        match r.jenis {
+            Tongkonan => assert!(r.hadap.cos() < -0.99, "{r:?}"),
+            Alang => assert!(r.hadap.cos() > 0.99, "{r:?}"),
+            _ => {}
+        }
+    }
+    // merunya di darat, di tepi telaga gunung
+    let meru = PULAU.rumah.iter().find(|r| r.jenis == Meru).unwrap();
+    let jauh = (meru.x - sb_dunia::arunika::TELAGA.0).hypot(meru.z - sb_dunia::arunika::TELAGA.1);
+    assert!(jauh < 210.0, "meru {jauh} m dari telaga: {meru:?}");
+}

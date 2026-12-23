@@ -306,6 +306,8 @@ pub struct DataMisi {
 pub struct DataPulau {
     pub nama: &'static str,
     pub kalimat: &'static str,
+    /// Asal rumah dan benda adat di pulau ini, satu kalimat.
+    pub adat: &'static str,
     pub unsur: Unsur,
     pub level: u8,
     pub musuh: &'static [JenisMusuh],

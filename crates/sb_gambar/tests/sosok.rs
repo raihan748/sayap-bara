@@ -30,11 +30,16 @@ fn berkas(n: &str) -> Vec<u8> {
 fn semua_model_ada_dan_sesuai_anggaran() {
     let (b, m) = (berkas("benda.sbm"), berkas("musuh.sbm"));
     // mentah; sesudah kompresi jauh di bawah 350 KB
-    assert!(b.len() + m.len() < 720 * 1024, "{} KB", (b.len() + m.len()) / 1024);
+    assert!(b.len() + m.len() < 850 * 1024, "{} KB", (b.len() + m.len()) / 1024);
     let (b, m) = (Model::baca(&b).unwrap(), Model::baca(&m).unwrap());
     for n in Benda::NAMA {
         let j = b.cari(n).unwrap();
-        let batas = if ["candi", "menara", "gerbang"].contains(&n) { 1200 } else { 500 };
+        let batas = match n {
+            "wulan" | "raka" => 2500,
+            "orang" => 1100,
+            "candi" | "menara" | "gerbang" => 1200,
+            _ => 500,
+        };
         assert!(j.indeks.len() / 3 <= batas, "{n} {} segitiga", j.indeks.len() / 3);
         assert!(!j.bertulang);
         if n == "gerbang" {
