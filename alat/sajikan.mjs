@@ -14,7 +14,7 @@ const aturan = p => {
   for (const a of JSON.parse(readFileSync(join(dist, 'vercel.json'), 'utf8')).headers) if (new RegExp(`^${a.source}$`).test(p)) for (const { key, value } of a.headers) h[key.toLowerCase()] = value;
   return h;
 };
-const port = Number(process.env.PORT || 8124);
+const port = Number(process.argv.find(a => a.startsWith('--port='))?.slice(7) || process.env.PORT || 8124);
 const potret = process.argv.includes('--potret');
 createServer((q, r) => {
   if (potret && q.method === 'POST' && q.url === '/potret') {

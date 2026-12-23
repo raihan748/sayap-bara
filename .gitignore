@@ -5,3 +5,4 @@ __pycache__/
 /.vercel/
 *.log
 .claude/worktrees/
+/trailer/
