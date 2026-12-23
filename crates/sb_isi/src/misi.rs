@@ -141,7 +141,7 @@ misi! {
             bos(0, "Tenangkan Akar Murka") => [w("Bakar gelapnya, bukan pohonnya.")],
             ke((Desa, 0), "Antar naga baru pulang ke desa") => [n("Di tanduk naga itu tumbuh tunas. Namanya Rimba.")]
         ],
-        tutup [w("Orang bertopeng itu lari ke gurun. Kejar, tapi sarapan dulu."), me("Nek, siapa anak penyala lentera itu?"), w("Namanya Raka.")];
+        tutup [w("Orang bertopeng itu lari ke gurun. Kejar, tapi sarapan dulu."), me("Nek, siapa anak penyala lentera itu?"), w("Namanya Raka. Tiap senja ia menyalakan semuanya, supaya kami tahu jalan pulang."), w("Kami pulang. Tidak ada yang menengok ke belakang.")];
 
     // Gurun Kencana
     1, "Pasir yang Panas", "Belajar menunggang arus naik di ngarai.", h(510, 108),
@@ -160,7 +160,7 @@ misi! {
             tahan((Teka, 0), 50.0, &[(Bayang, 6), (Perisai, 2)], "Jaga arca selagi Mbah membaca") => [w("Perisai batu hanya terbuka dari belakang. Putari.")],
             kawal((Teka, 0), (Warga, 0), &[(Kawanan, 2), (Pelontar, 2)], "Antar lentera besar ke candi") => [x("Mbah Seno", "Pelan-pelan. Kenangan tidak boleh tumpah.")]
         ],
-        tutup [x("Mbah Seno", "Saya ingat. Saya menunggu orang yang berjanji kembali sebelum lampu habis.")];
+        tutup [x("Mbah Seno", "Minyak pelitanya sudah lama habis. Jadi saya bakar ingatan saya. Satu malam, satu nama."), x("Mbah Seno", "Yang ini masih ada. Saya menunggu orang yang berjanji kembali sebelum lampu habis.")];
     1, "Selalu Selangkah di Depan", "Penunggang Topeng mengincar kristal candi.", hp(hi(630, 124, Petir), 0),
         buka [tp("Terlambat lagi. Aku sampai duluan, seperti biasa.")],
         langkah [
@@ -193,7 +193,7 @@ misi! {
             bos(1, "Tenangkan Watu Murka") => [x("Mbah Seno", "Matanya! Itu mata yang saya jaga dulu!")],
             jemput(0, "Mbah Seno", "Antar Mbah Seno kepada naganya") => [x("Mbah Seno", "Watu... maaf, saya lama sekali.")]
         ],
-        tutup [x("Mbah Seno", "Dia yang saya jaga. Dia juga yang menjaga saya."), w("Si Topeng ke laut. Bawa jaket.")];
+        tutup [x("Mbah Seno", "Tinggal nama istri saya yang belum saya bakar. Untung kalian datang."), x("Mbah Seno", "Dia yang saya jaga. Dia juga yang menjaga saya."), w("Si Topeng ke laut. Bawa jaket.")];
 
     // Laut Segara
     2, "Isyarat Lampu", "Ada lampu berkedip di tengah laut.", h(870, 156),
@@ -234,7 +234,7 @@ misi! {
         buka [w("Segara, naga ombak, dulu pengantar pelaut. Ia hilang bersama kapal itu.")],
         langkah [
             kejar((Menara, 3), 40.0, "Ikuti Penunggang Topeng di antara karang") => [tp("Kenapa repot? Tidak semua yang menunggu dijemput.")],
-            jemput(2, "Kelasi Bimo", "Jemput Kelasi Bimo di tebing") => [x("Bimo", "Orang bertopeng tadi melempar roti ke saya. Aneh, kan?")],
+            jemput(2, "Kelasi Bimo", "Jemput Kelasi Bimo di tebing") => [x("Bimo", "Sekocinya kurang satu kursi. Bu Lasmi yang turun. Jangan bilang saya cerita."), x("Bimo", "Oh ya, orang bertopeng tadi melempar roti ke saya. Aneh, kan?")],
             kawal((Warga, 2), (Sarang, 0), &[(Pengikat, 3), (Penyelam, 4)], "Antar lentera ke pusaran besar") => [x("Bimo", "Hati-hati. Pusarannya punya lengan.")]
         ],
         tutup [me("Si Topeng tidak sejahat kelihatannya?"), w("Orang yang kesepian sering galak duluan.")];
@@ -243,7 +243,7 @@ misi! {
         langkah [
             kumpul((Sarang, 0), 8, 75.0, "Terangi permukaan agar ia muncul") => [me("Laut di bawah kita bergerak.")],
             bos(2, "Kalahkan Penelan Kapal") => [w("Lengannya dulu, baru matanya.")],
-            ke((Desa, 0), "Antar Segara ke pelabuhan") => [x("Bimo", "Segara! Kamu gemukan. Makan apa di dalam sana?")]
+            ke((Desa, 0), "Antar Segara ke pelabuhan") => [x("Bimo", "Segara! Kamu gemukan. Makan apa di dalam sana?"), x("Lasmi", "Tiga puluh hari ia menahan kapal kami dengan punggungnya, supaya palkanya tetap berisi udara.")]
         ],
         tutup [x("Lasmi", "Semua awak sudah pulang. Lampu boleh dimatikan... besok saja."), w("Utara dingin. Telurnya kita bawa, biar kupeluk.")];
 
@@ -269,7 +269,7 @@ misi! {
         langkah [
             kejar((Teka, 0), 40.0, "Bayangi sosok hitam di balik awan") => [kl("...pulang... sudah... malam..."), me("Ia tidak menyerang Senja. Ia cuma melihatnya.")],
             kalah((Arena, 1), &[(Penyanyi, 2), (Pengikat, 4), (Bayang, 6)], "Halau bayang yang mengekorinya") => [tp("Jangan sakiti dia! Maksudku... dia buruanku.")],
-            jemput(1, "Wira", "Jemput Wira di celah es") => [x("Wira", "Naga hitam itu meniup api unggun saya supaya tetap menyala.")]
+            jemput(1, "Wira", "Jemput Wira di celah es") => [x("Wira", "Jaket saya? Dipakai Nala. Saya masih punya api unggun."), x("Wira", "Naga hitam itu yang meniupnya supaya tetap menyala. Tiap ia meniup, satu sisiknya padam.")]
         ],
         tutup [w("Penjahat mana yang menjaga api unggun orang?")];
     3, "Raungan yang Membuka Jalan", "Gema nagamu memecah dinding es.", h(1410, 228),
@@ -304,7 +304,7 @@ misi! {
         buka [n("Kawah Geni. Hujan abu turun, dan satu tungku menyala terus.")],
         langkah [
             gelap((Warga, 0), 85.0, "Ikuti cahaya tungku menembus abu") => [w("Air yang menang di sini. Jangan lupa Segara.")],
-            jemput(0, "Empu Gada", "Temui Empu Gada di bengkelnya") => [x("Empu Gada", "Tungku ini kujaga supaya anakku lihat jalan. Sudah tiga puluh hari.")],
+            jemput(0, "Empu Gada", "Temui Empu Gada di bengkelnya") => [x("Empu Gada", "Tungku ini kujaga supaya anakku lihat jalan. Sudah tiga puluh hari."), x("Empu Gada", "Arangnya habis minggu lalu. Semalam kubakar pintu rumah. Biar saja, toh menunggu orang masuk.")],
             kalah((Arena, 0), &[(Pelontar, 5), (Cermin, 2)], "Lindungi bengkel dari penembak") => [w("Cermin memantulkan peluru. Tabrak atau serang dari samping.")]
         ],
         tutup [x("Empu Gada", "Namanya Laras. Kalau ketemu, bilang nasinya masih hangat.")];
@@ -313,7 +313,7 @@ misi! {
         langkah [
             gerbang(0, 80.0, "Naiki letusan lewat gerbang kawah") => [w("Letusannya berjadwal. Hitung, lalu lompati.")],
             kumpul((Peti, 8), 8, 70.0, "Kumpulkan lentera jejak Laras") => [me("Ada gelang kecil di lentera ini.")],
-            jemput(1, "Laras", "Jemput Laras di tepi kawah") => [x("Laras", "Orang bertopeng menarikku dari lahar, lalu pergi tanpa pamit.")],
+            jemput(1, "Laras", "Jemput Laras di tepi kawah") => [x("Laras", "Orang bertopeng menarikku dari lahar. Tangannya melepuh, tapi tidak ia lepaskan."), x("Laras", "Lalu ia pergi tanpa pamit.")],
             kawal((Warga, 1), (Warga, 0), &[(Penyelam, 5), (Kawanan, 4)], "Antar Laras pulang ke tungku") => [x("Laras", "Bapak pasti pura-pura tidak menangis. Lihat saja.")]
         ],
         tutup [x("Empu Gada", "Aku tidak menangis. Ini abu.")];
@@ -332,7 +332,7 @@ misi! {
             kalah((Arena, 2), &[(Penelan, 3), (Ranjau, 6)], "Usir pemangsa cahaya dari lukanya") => [me("Mereka menggigiti cahayanya!")],
             kumpul((Teka, 2), 9, 75.0, "Kumpulkan lentera untuk menghangatkannya") => [kl("...Wu...lan..."), w("Ia menyebut namaku.")]
         ],
-        tutup [w("Bukan. Tidak boleh. Naga itu sudah lama pergi."), n("Nenek Wulan tidak bicara sampai malam.")];
+        tutup [w("Bukan. Tidak boleh. Nagaku sudah lama pergi. Aku sendiri yang melihatnya terbang ke matahari."), n("Nenek Wulan tidak bicara sampai malam.")];
     4, "Darah Kawah", "Kawah akan meletus besar.", h(1830, 284),
         buka [x("Empu Gada", "Gunungnya batuk-batuk. Itu bukan pertanda bagus.")],
         langkah [
@@ -368,7 +368,7 @@ misi! {
             gelap((Warga, 0), 90.0, "Cari Nenek di dalam awan badai") => [w("Kalau kamu dengar ini, aku baik-baik saja. Cuma tersesat sedikit.")],
             jemput(0, "Nenek Wulan", "Jemput Nenek Wulan") => [w("Lama sekali. Aku sampai merajut satu kaus kaki.")]
         ],
-        tutup [w("Kala Gelap itu Kala Fajar. Nagaku. Aku yang dulu meninggalkannya."), me("Kita hentikan dia dulu, lalu minta maaf.")];
+        tutup [w("Kala Gelap itu Kala Fajar. Nagaku."), w("Waktu matahari sekarat, ia minta kutemani memberinya cahaya. Aku takut. Jadi aku pulang duluan."), me("Kita hentikan dia dulu, lalu minta maaf.")];
     5, "Armada Bayang", "Pertempuran besar di atas awan.", hi(2070, 316, Angin),
         buka [w("Es kuat melawan angin. Bawa yang dingin-dingin.")],
         langkah [
@@ -399,9 +399,9 @@ misi! {
         langkah [
             kumpul((Sarang, 0), 9, 75.0, "Kumpulkan lentera penahan badai") => [w("Jangan benci dia. Cukup hentikan.")],
             bos(5, "Kalahkan Kala Gelap") => [kl("...siapa... yang menjaga... kalau aku jatuh...")],
-            jemput(0, "Nenek Wulan", "Jemput Nenek di sisi Kala") => [w("Matahari... padam. Ya Tuhan. Selama ini dia yang menahannya.")]
+            jemput(0, "Nenek Wulan", "Jemput Nenek di sisi Kala") => [kl("...Wulan... paginya... sudah kuantar... sampai sini..."), w("Matahari... padam. Ya Tuhan. Selama ini dia yang menahannya.")]
         ],
-        tutup [n("Kita baru saja mengalahkan penjaga matahari."), me("Ke mana cahayanya pergi?"), w("Arcapada. Tempat semua yang tidak dijemput.")];
+        tutup [w("Tiap pagi yang pernah kamu lihat itu dari badannya. Ia beri semuanya, sampai lupa namanya sendiri."), n("Kita baru saja mengalahkan penjaga matahari."), me("Ke mana cahayanya pergi?"), w("Arcapada. Tempat semua yang tidak dijemput.")];
 
     // Arcapada
     6, "Malam Abadi", "Terbang di dunia tempat cahaya jadi bekal.", h(2310, 348),
@@ -425,7 +425,7 @@ misi! {
         buka [gr("Terima kasih untuk makanannya. Yang akan menjemputmu? Tidak pernah ada.")],
         langkah [
             gelap((Teka, 0), 90.0, "Susuri lorong gelap ke sangkar cahaya") => [r("Ia bohong... ia bohong padaku.")],
-            kumpul((Teka, 0), 10, 75.0, "Kumpulkan lentera lama milik Raka") => [n("Setiap lentera dinyalakan satu anak, satu malam, bertahun-tahun.")],
+            kumpul((Teka, 0), 10, 75.0, "Kumpulkan lentera lama milik Raka") => [n("Setiap lentera dinyalakan satu anak, satu malam, bertahun-tahun."), r("Kalau satu saja padam, nanti yang menjemputku salah jalan.")],
             tahan((Teka, 0), 80.0, &[(Penelan, 4), (Cermin, 4), (PariInduk, 1)], "Lindungi lentera Raka") => [r("Jangan sentuh! Itu... itu punyaku."), me("Makanya kujaga.")]
         ],
         tutup [r("Kenapa kamu menjaganya? Aku yang menculik nagamu."), me("Karena lampunya masih menyala.")];
@@ -444,14 +444,14 @@ misi! {
             bos(6, "Kalahkan Raka sekali lagi") => [r("Siapa yang menjemputmu? Jawab! Ada yang menjemputmu, kan?")],
             jemput(2, "Raka", "Ulurkan tangan, jemput Raka") => [me("Sekarang giliranmu dijemput. Maaf lama."), r("...Lama sekali.")]
         ],
-        tutup [w("Raka. Nasi sudah dingin, tapi masih ada."), r("Arang mau ikut kamu. Aku juga, kalau boleh.")];
+        tutup [n("Nenek Wulan melepas selendangnya, lalu melilitkannya di bahu Raka."), w("Raka. Nasi sudah dingin, tapi masih ada."), r("Arang mau ikut kamu. Aku juga, kalau boleh.")];
     6, "Kenyang Cahaya", "Beri Sang Gerhana makan sampai kenyang.", hn(hi(2600, 400, Bayangan), 12),
         buka [gr("Lapar. Lapar sejak sebelum ada pagi."), w("Jangan bunuh dia. Orang lapar diberi makan.")],
         langkah [
-            kawal((Desa, 0), (Sarang, 0), &[(Topeng, 4), (Penyelam, 6)], "Kawal lentera semua warga ke Gerhana") => [x("Pak Darmo", "Lentera dari dermaga. Masih kuat menyala."), r("Ini lenteraku. Semuanya.")],
-            tahan((Sarang, 0), 80.0, &[(Penelan, 5), (PariInduk, 2)], "Jaga lentera sampai semua tiba") => [x("Empu Gada", "Tungkunya kubawa juga. Jangan tanya caranya.")],
-            bos(7, "Kenyangkan Sang Gerhana dengan cahaya") => [r("Aku di kirimu. Jangan biarkan kosong."), gr("Hangat... apa ini... hangat...")],
+            kawal((Desa, 0), (Sarang, 0), &[(Topeng, 4), (Penyelam, 6)], "Kawal lentera semua warga ke Gerhana") => [x("Pak Darmo", "Lentera dari dermaga. Rumah kami gelap malam ini, tidak apa-apa."), r("Ini lenteraku. Semuanya. Aku tidak perlu menunggu lagi.")],
+            tahan((Sarang, 0), 80.0, &[(Penelan, 5), (PariInduk, 2)], "Jaga lentera sampai semua tiba") => [x("Empu Gada", "Tungkunya kubawa juga. Jangan tanya caranya."), w("Ini lentera dari kamarku. Fajar yang menyalakannya dulu.")],
+            bos(7, "Kenyangkan Sang Gerhana dengan cahaya") => [r("Aku di kirimu. Jangan biarkan kosong."), n("Bara memberikan nyalanya, seperti Fajar dulu. Bedanya, kali ini tidak ada yang memberi sendirian."), gr("Hangat... apa ini... hangat...")],
             jemput(3, "Semua yang menunggu", "Jemput semua yang menunggu") => [n("Satu per satu mereka pulang. Tidak ada yang tertinggal malam ini.")]
         ],
-        tutup [gr("Kenyang. Aku... mau tidur."), n("Matahari terbit pelan, dan seekor naga kecil keemasan lahir dari sinarnya."), r("Lenteranya boleh dipadamkan sekarang. Aku sudah di rumah.")];
+        tutup [gr("Kenyang. Aku... mau tidur."), n("Matahari terbit pelan, dan seekor naga kecil keemasan lahir dari sinarnya."), w("Fajar. Kali ini aku tidak ke mana-mana."), r("Lenteranya boleh dipadamkan sekarang. Aku sudah di rumah.")];
 }
