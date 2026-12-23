@@ -4,7 +4,7 @@ mod kembali;
 mod misi;
 mod tumbuh;
 
-pub use kembali::tugas_harian;
+pub use sb_isi::aturan::tugas_harian;
 pub use tumbuh::{LEVEL_MAKS, xp_perlu};
 
 use glam::{Vec2, Vec3};
@@ -77,7 +77,7 @@ impl Cerita {
             match *e {
                 KejadianTempur::MusuhMati { xp, .. } => {
                     self.beri_xp(xp, keluar);
-                    self.catat_harian(kembali::Tugas::Kalahkan, 1);
+                    self.catat_harian(sb_isi::aturan::Tugas::Kalahkan, 1);
                     if let Some(j) = &mut self.jalan {
                         j.mati = j.mati.saturating_add(1);
                     }

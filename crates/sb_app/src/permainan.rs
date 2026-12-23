@@ -414,7 +414,7 @@ impl Permainan {
         self.naga.langkah(dt, i, &**p, &mut self.kejadian);
         self.kamera.langkah(dt, &self.naga, i, &**p, self.pelukis.aspek());
         // batik ikut membara saat melaju kencang
-        let meter = self.laga.tempur.meter(self.laga.tempur.aktif());
+        let meter = self.laga.tempur.meter(self.laga.tempur.aktif()) / 100.0;
         let mau = if self.laga.sedang_ulti() { 1.0 } else { halus(62.0, 118.0, self.naga.laju).max(meter * meter * 0.7) };
         self.daya = self.daya_uji.unwrap_or_else(|| redam(self.daya, mau, 1.6, dt));
     }

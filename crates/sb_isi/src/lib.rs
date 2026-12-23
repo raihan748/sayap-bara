@@ -1,4 +1,5 @@
 //! Data isi permainan, tanpa logika. Bentuknya di `sb_kontrak::isi`.
+pub mod aturan;
 mod bos;
 mod misi;
 mod musuh;

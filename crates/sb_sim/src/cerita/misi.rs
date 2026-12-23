@@ -1,5 +1,5 @@
 //! Mesin misi: satu tujuan demi satu tujuan, tidak pernah buntu.
-use super::kembali::Tugas;
+use sb_isi::aturan::Tugas;
 use super::*;
 use sb_kontrak::isi::{Hadiah, Tujuan};
 use sb_kontrak::tampil::{Benda, Sosok};
@@ -102,7 +102,7 @@ impl Cerita {
             }
             Tujuan::Jemput { nomor, .. } => {
                 let (p, r) = di((JenisTitik::Warga, nomor));
-                (j.sasaran, j.jari) = (p, r.max(30.0));
+                (j.sasaran, j.jari) = (p, r.max(45.0));
             }
             Tujuan::Bos { .. } => j.sasaran = di((JenisTitik::Sarang, 0)).0,
         }
@@ -320,7 +320,8 @@ impl Cerita {
                     j.maju = 0.0;
                 }
                 // Berputar rendah cukup lama juga dihitung, kalau tanahnya tidak bisa didarati.
-                selesai = jauh < j.jari && (k.di_tanah || j.maju > 8.0);
+                // mendarat di dekatnya sudah cukup, ia yang berlari menghampiri
+                selesai = (k.di_tanah && jauh < 100.0) || j.maju > 6.0;
                 g.benda(Benda::Orang, j.sasaran, 3.0, [1.0; 4], 0.2);
                 g.benda(Benda::Lentera, j.sasaran + Vec3::Y * 7.0, 2.0, EMAS, 1.0);
                 g.tiang(j.sasaran, j.jari);

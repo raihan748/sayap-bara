@@ -1,5 +1,6 @@
 //! Alasan untuk kembali: sapaan, harian, telur, jelajah kandang, Menara Seribu Sayap, Gerhana.
 use super::*;
+use sb_isi::aturan::{Tugas, muat_jelajah, tugas_harian};
 use sb_kontrak::Acak;
 use sb_kontrak::simpan::{Harian, Jelajah, Telur};
 use sb_kontrak::ui::HasilUi;
@@ -23,44 +24,10 @@ pub(super) struct Menara {
     muncul: bool,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(super) enum Tugas {
-    Kalahkan,
-    Terbang,
-    Tujuan,
-    Makan,
-    Misi,
-    Lentera,
-}
-
-const TUGAS: [(Tugas, u16, &str); 6] = [
-    (Tugas::Kalahkan, 15, "Kalahkan 15 bayangan"),
-    (Tugas::Terbang, 8000, "Terbang sejauh 8 km"),
-    (Tugas::Tujuan, 4, "Selesaikan 4 tujuan misi"),
-    (Tugas::Makan, 1, "Suapi seekor naga"),
-    (Tugas::Misi, 1, "Tamatkan satu misi"),
-    (Tugas::Lentera, 6, "Kumpulkan 6 lentera misi"),
-];
-
-/// Tiga tugas hari itu; sama untuk semua pemain.
-fn pilih(hari: u32) -> [(Tugas, u16, &'static str); 3] {
-    let mut a = Acak::baru(hari);
-    let mut sisa = TUGAS.to_vec();
-    std::array::from_fn(|_| {
-        let i = ((a.f() * sisa.len() as f32) as usize).min(sisa.len().saturating_sub(1));
-        sisa.swap_remove(i)
-    })
-}
-
-/// Kalimat dan sasaran tiga tugas harian, untuk layar Harian.
-pub fn tugas_harian(hari: u32) -> [(&'static str, u16); 3] {
-    pilih(hari).map(|(_, n, t)| (t, n))
-}
-
 impl Cerita {
     pub(super) fn catat_harian(&mut self, t: Tugas, n: u16) {
         let h = &mut self.simpan.harian;
-        for (m, (jenis, target, _)) in h.maju.iter_mut().zip(pilih(h.hari)) {
+        for (m, (jenis, target, _)) in h.maju.iter_mut().zip(tugas_harian(h.hari)) {
             if jenis == t {
                 *m = m.saturating_add(n).min(target);
             }
@@ -166,7 +133,7 @@ impl Cerita {
 
     pub(super) fn ambil_harian(&mut self, n: u8, keluar: &mut Vec<PerintahCerita>) {
         let h = &mut self.simpan.harian;
-        let tugas = pilih(h.hari);
+        let tugas = tugas_harian(h.hari);
         let n = n as usize;
         let selesai = tugas.get(n).is_some_and(|t| h.maju.get(n).is_some_and(|&m| m >= t.1));
         match h.diambil.get_mut(n) {
@@ -186,7 +153,7 @@ impl Cerita {
             && !s.formasi.contains(&Some(id))
             && !s.jelajah.iter().any(|j| j.naga == id)
             && k.detik_dinding.is_finite();
-        if !boleh || s.jelajah.len() >= s.bangunan[0] as usize {
+        if !boleh || s.jelajah.len() >= muat_jelajah(s.bangunan[0]) {
             return warta(keluar, "Belum bisa berangkat. Perlu tempat di Kandang dan naga cadangan.");
         }
         self.simpan.jelajah.push(Jelajah { naga: id, mulai: k.detik_dinding, jam });

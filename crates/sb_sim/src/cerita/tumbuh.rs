@@ -1,6 +1,7 @@
 //! Level, ikatan, evolusi, pusaka, penunggang, bangunan, dan angka petarung.
+use sb_isi::aturan;
 use super::*;
-use super::kembali::Tugas;
+use sb_isi::aturan::Tugas;
 use sb_kontrak::Unsur;
 use sb_kontrak::isi::Tujuan;
 use sb_kontrak::simpan::NagaPunya;
@@ -148,7 +149,7 @@ impl Cerita {
             id,
             unsur: d.unsur,
             nyawa_maks: 100.0 * d.sifat.nyawa * tumbuh * (1.0 + 0.05 * self.simpan.bangunan[7] as f32) * berkah_nyawa,
-            serang: 34.0 * d.serang * tumbuh * (1.0 + 0.04 * self.simpan.penunggang[1] as f32) * berkah_serang,
+            serang: 20.0 * d.serang * tumbuh * (1.0 + 0.04 * self.simpan.penunggang[1] as f32) * berkah_serang,
             keahlian,
             pusaka: n.pusaka.iter().flatten().filter_map(|&p| sb_isi::PUSAKA.get(p as usize).map(|d| d.efek)).collect(),
         })
@@ -190,7 +191,7 @@ impl Cerita {
         if self.simpan.punya(id).is_none_or(|n| n.ikatan >= 10) {
             return warta(keluar, "Ia sedang kenyang.");
         }
-        if self.bayar(40, keluar) {
+        if self.bayar(aturan::HARGA_MAKAN, keluar) {
             self.beri_ikatan(id, 50 + 13 * self.simpan.bangunan[2] as u32);
             self.catat_harian(Tugas::Makan, 1);
         }
@@ -198,11 +199,7 @@ impl Cerita {
 
     pub(super) fn evolusi(&mut self, id: u8, keluar: &mut Vec<PerintahCerita>) {
         let Some(n) = self.simpan.punya(id) else { return warta(keluar, "Naga itu belum ikut bersamamu.") };
-        let (level, inti, harga) = match n.tahap {
-            0 => (15, 2, 400),
-            1 => (30, 4, 1200),
-            _ => return warta(keluar, "Ia sudah mencapai wujud purba."),
-        };
+        let Some((level, harga, inti)) = aturan::syarat_evolusi(n.tahap, self.simpan.bangunan[7]) else { return warta(keluar, "Ia sudah mencapai wujud purba.") };
         let u = sb_isi::naga(id).unsur;
         if n.level < level {
             return warta(keluar, format!("Perlu level {level} untuk berevolusi."));
@@ -210,7 +207,7 @@ impl Cerita {
         if self.simpan.inti.get(u as usize).is_none_or(|&i| i < inti) {
             return warta(keluar, format!("Perlu {inti} inti {u:?}. Cari di teka-teki lentera."));
         }
-        if self.bayar(harga * (10 - self.simpan.bangunan[7].min(3) as u32) / 10, keluar) {
+        if self.bayar(harga, keluar) {
             if let Some(i) = self.simpan.inti.get_mut(u as usize) {
                 *i = i.saturating_sub(inti);
             }
@@ -241,7 +238,7 @@ impl Cerita {
         let Some(d) = sb_isi::PUSAKA.get(p as usize).filter(|_| !self.simpan.pusaka.contains(&p)) else {
             return warta(keluar, "Pusaka itu tidak dijual.");
         };
-        if self.bayar(d.harga / 10 * (10 - self.simpan.bangunan[1].min(3) as u32), keluar) {
+        if self.bayar(aturan::harga_pusaka(d, self.simpan.bangunan[1]), keluar) {
             self.beri_pusaka(p);
         }
     }
@@ -266,7 +263,7 @@ impl Cerita {
     pub(super) fn latih(&mut self, n: u8, keluar: &mut Vec<PerintahCerita>) {
         let poin = self.simpan.poin;
         match self.simpan.penunggang.get_mut(n as usize) {
-            Some(c) if *c < 5 && poin > 0 => {
+            Some(c) if *c < aturan::BATAS_LATIH && poin > 0 => {
                 *c += 1;
                 self.simpan.poin = poin - 1;
                 keluar.extend([PerintahCerita::SegarkanFormasi, PerintahCerita::Simpan]);

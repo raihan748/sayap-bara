@@ -1,7 +1,7 @@
 //! Menu sebagai HTML murni, tanpa browser.
 use crate::aksi::tulis_aksi;
 use crate::rupa::{esc, lambang, nama_unsur};
-use crate::syarat::*;
+use sb_isi::aturan::*;
 use sb_isi::{BANGUNAN, KARTU, MISI, MUSUH, NAGA, PULAU, PUSAKA, ULTI};
 use sb_kontrak::Simpanan;
 use sb_kontrak::isi::{CaraDapat, DataNaga};
@@ -149,7 +149,7 @@ fn formasi(s: &Simpanan) -> String {
 }
 
 fn evolusi(s: &Simpanan, n: &NagaPunya, d: &DataNaga) -> String {
-    let Some(&(level, sisik, inti)) = SYARAT_EVOLUSI.get(n.tahap as usize) else { return "<p>Sudah mencapai wujud Purba.</p>".into() };
+    let Some((level, sisik, inti)) = syarat_evolusi(n.tahap, s.bangunan[7]) else { return "<p>Sudah mencapai wujud Purba.</p>".into() };
     let punya = s.inti.get(d.unsur as usize).copied().unwrap_or(0);
     let lanjut = TAHAP.get(n.tahap as usize + 1).copied().unwrap_or("Purba");
     let alasan = if n.level < level {
@@ -253,8 +253,9 @@ fn desa(s: &Simpanan, detik: f64) -> String {
         .iter()
         .enumerate()
         .map(|(i, p)| {
-            let alasan = if s.pusaka.contains(&(i as u8)) { Some("Sudah punya".into()) } else { kurang(s.sisik, p.harga) };
-            kartu(&esc(p.nama), &format!("<p>{}</p>{}", esc(p.kalimat), boleh(AksiUi::BeliPusaka(i as u8), &format!("Beli ({} Sisik)", p.harga), alasan)))
+            let harga = harga_pusaka(p, s.bangunan[1]);
+            let alasan = if s.pusaka.contains(&(i as u8)) { Some("Sudah punya".into()) } else { kurang(s.sisik, harga) };
+            kartu(&esc(p.nama), &format!("<p>{}</p>{}", esc(p.kalimat), boleh(AksiUi::BeliPusaka(i as u8), &format!("Beli ({harga} Sisik)"), alasan)))
         })
         .collect();
     let telur: String = s.telur.iter().map(|t| format!("<li>Telur {}: {:.1} km terbang lagi</li>", lambang(sb_isi::naga(t.naga).unsur), t.sisa.max(0.0) / 1000.0)).collect();
@@ -274,7 +275,7 @@ fn desa(s: &Simpanan, detik: f64) -> String {
         .iter()
         .filter(|n| !s.formasi.contains(&Some(n.id)) && !s.jelajah.iter().any(|j| j.naga == n.id))
         .map(|n| {
-            let jam: String = PILIHAN_JAM.iter().map(|&jam| boleh(AksiUi::KirimJelajah { id: n.id, jam }, &format!("Kirim {jam} jam"), penuh.then(|| "Kandang penuh".into()))).collect();
+            let jam: String = PILIHAN_JAM.iter().map(|&jam| boleh(AksiUi::KirimJelajah { id: n.id, jam }, &format!("Kirim {jam} jam"), penuh.then(|| if s.bangunan[0] == 0 { "Bangun Kandang dulu".into() } else { "Kandang penuh".into() }))).collect();
             kartu(&nama_naga(n.id), &format!(r#"<div class="ui-baris">{jam}</div>"#))
         })
         .collect();
@@ -304,12 +305,12 @@ fn harian(s: &Simpanan) -> String {
         .maju
         .iter()
         .zip(s.harian.diambil)
-        .zip(TARGET_HARIAN)
+        .zip(tugas_harian(s.harian.hari))
         .enumerate()
-        .map(|(i, ((&m, diambil), t))| {
+        .map(|(i, ((&m, diambil), (_, t, nama)))| {
             let alasan = if diambil { Some("Sudah diambil".into()) } else { (m < t).then(|| format!("Kurang {} lagi", t - m)) };
             kartu(
-                &format!("Tantangan {}", i + 1),
+                nama,
                 &format!("<p>{} dari {t}</p>{}{}", m.min(t), bilah(m as u32, t as u32), boleh(AksiUi::AmbilHarian(i as u8), "Ambil hadiah", alasan)),
             )
         })

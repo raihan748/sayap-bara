@@ -169,7 +169,7 @@ impl Laga {
             self.musuh.len(),
             self.tempur.bos().map_or(-1.0, |b| b.1),
             self.tempur.nyawa(self.tempur.aktif()),
-            self.tempur.meter(self.tempur.aktif()),
+            self.tempur.meter(self.tempur.aktif()) / 100.0,
             self.cerita.misi_jalan().map_or(-1, i32::from),
             t.teks,
             self.keluar.gambar.len(),
@@ -185,7 +185,7 @@ impl Laga {
 
     pub fn uji_ulti(&mut self, id: u8, l: &Lingkup) {
         for s in 0..3 {
-            self.tempur.isi_meter(s, 1.0);
+            self.tempur.isi_meter(s, 100.0);
         }
         self.jeda_pamer = 0.0;
         self.ulti = None;
@@ -317,9 +317,13 @@ impl Laga {
         }
     }
 
+    fn penuh(&self, slot: u8) -> bool {
+        self.tempur.meter(slot) >= 99.5
+    }
+
     /// Jurus ganda yang siap: nomor dan slot yang meternya dipakai.
     fn ganda(&self) -> Option<(u8, Vec<u8>)> {
-        let siap: Vec<(u8, &Petarung)> = (0..3u8).filter(|s| self.tempur.meter(*s) >= 1.0).filter_map(|s| self.regu[s as usize].as_ref().map(|p| (s, p))).collect();
+        let siap: Vec<(u8, &Petarung)> = (0..3u8).filter(|s| self.penuh(*s)).filter_map(|s| self.regu[s as usize].as_ref().map(|p| (s, p))).collect();
         if siap.len() == 3 {
             let dewasa = |u: Unsur| self.simpan().naga.iter().any(|n| n.tahap >= 1 && sb_isi::naga(n.id).unsur == u);
             if Unsur::SEMUA.iter().all(|u| dewasa(*u)) {
@@ -384,7 +388,7 @@ impl Laga {
 
     fn mulai_ulti(&mut self, id: u8, slot: &[u8], l: &Lingkup) {
         let lawan = self.musuh.iter().any(|e| e.pos.distance(l.naga.pos) < JANGKAU);
-        let penuh = slot.iter().all(|s| self.tempur.meter(*s) >= 1.0);
+        let penuh = slot.iter().all(|s| self.penuh(*s));
         if lawan && !penuh {
             self.keluar.bunyi.push(PesanBunyi { bunyi: Bunyi::Batal, pos: None, kuat: 0.7 });
             return;
@@ -406,7 +410,7 @@ impl Laga {
         self.jeda_pamer = JEDA_PAMER;
         if lawan {
             for s in slot {
-                self.tempur.isi_meter(*s, -1.0);
+                self.tempur.isi_meter(*s, -100.0);
             }
         }
     }
@@ -473,7 +477,7 @@ impl Laga {
     pub fn hud(&self, vp: &Mat4, mata: Vec3) -> HudData {
         let mut h = HudData { aktif: self.tempur.aktif(), keahlian: self.tempur.jeda_keahlian(), beruntun: self.tempur.beruntun(), boleh_ganda: self.ulti.is_none() && self.ganda().is_some(), tempur: self.tempur.tegang() > 0.2, ..HudData::default() };
         for s in 0..3u8 {
-            h.naga[s as usize] = self.regu[s as usize].as_ref().map(|p| HudNaga { id: p.id, nyawa: self.tempur.nyawa(s), ulti: self.tempur.meter(s) });
+            h.naga[s as usize] = self.regu[s as usize].as_ref().map(|p| HudNaga { id: p.id, nyawa: self.tempur.nyawa(s), ulti: self.tempur.meter(s) / 100.0 });
         }
         h.sasaran = self.tempur.sasaran().filter(|e| e.jenis.is_some()).and_then(|e| {
             let (layar, dalam) = di_layar(vp, e.pos + Vec3::Y * e.jari * 1.4);
@@ -558,6 +562,8 @@ mod uji {
         t: f32,
         pindah: Option<u8>,
         paling_banyak: usize,
+        /// Tujuan yang sedang dikejar dan sejak kapan.
+        kejar: (String, f32),
     }
 
     impl Robot {
@@ -567,7 +573,7 @@ mod uji {
             let mut naga = Penerbang::baru(sb_isi::naga(0).sifat);
             naga.taruh(Vec3::new(95.0, 78.0, 850.0), std::f32::consts::PI);
             laga.masuk(&Lingkup { naga: &naga, bidik: naga.depan, medan: &pulau, pulau: n, detik_dinding: 1.8e9, hari: 20_833 });
-            Self { naga, laga, pulau, t: 0.0, pindah: None, paling_banyak: 0 }
+            Self { naga, laga, pulau, t: 0.0, pindah: None, paling_banyak: 0, kejar: (String::new(), 0.0) }
         }
 
         fn langkah(&mut self) {
@@ -585,14 +591,22 @@ mod uji {
             let m = Masukan { x, y: naik.clamp(-1.0, 1.0), kepak: di_tanah || naik > 0.3 || self.naga.laju < 26.0, rem: datar < 90.0 && self.naga.laju > 34.0, ..Default::default() };
             let mut kejadian = vec![];
             let detik = self.t as u32;
+            let baru = (self.t / DT) as u32 % 30 == 0;
             if detik % 7 == 3 && lawan.is_some() {
                 self.naga.menghindar(0.0, &mut kejadian);
+            }
+            let t = self.laga.cerita.tujuan().teks;
+            if t != self.kejar.0 {
+                self.kejar = (t, self.t);
+            }
+            // sudah lama di sekitar tujuan tanpa lawan: mungkin harus mendarat
+            if lawan.is_none() && self.t - self.kejar.1 > 25.0 && (55.0..130.0).contains(&datar) && belok.abs() < 0.35 && self.naga.keadaan == sb_sim::Keadaan::Terbang && baru {
+                self.naga.alih_darat(&self.pulau, &mut kejadian);
             }
             self.naga.langkah(DT, &m, &self.pulau, &mut kejadian);
             let arah = if lawan.is_some() { d.normalize_or(self.naga.depan) } else { self.naga.depan };
             let depan = arah.dot(self.naga.depan) > 0.3;
             let l = Lingkup { naga: &self.naga, bidik: arah, medan: &self.pulau, pulau: self.pulau.nomor, detik_dinding: 1.8e9 + self.t as f64, hari: 20_833 };
-            let baru = (self.t / DT) as u32 % 30 == 0;
             self.laga.langkah(DT, &l, &MasukanLaga { sembur: lawan.is_some() && depan, keahlian: baru && lawan.is_some(), ganti: None, ulti: baru && lawan.is_some(), kemudi: Vec2::new(x, 0.0) });
             for m in self.laga.minta() {
                 match m {
