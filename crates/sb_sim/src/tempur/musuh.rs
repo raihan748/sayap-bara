@@ -35,11 +35,11 @@ pub(crate) struct Musuh {
     pub xp: u32,
     pub hidup: bool,
     pub keadaan: Keadaan,
-    t: f32,
-    waktu: f32,
-    jeda: f32,
-    sudut: f32,
-    sasar: Vec3,
+    pub(super) t: f32,
+    pub(super) waktu: f32,
+    pub(super) jeda: f32,
+    pub(super) sudut: f32,
+    pub(super) sasar: Vec3,
     pub luka: f32,
     pub beku: f32,
     pub lambat: f32,
@@ -51,7 +51,7 @@ pub(crate) struct Musuh {
     /// Sisa sambaran Badai dan jedanya.
     pub susulan: (u8, f32),
     pub angka: f32,
-    angka_t: f32,
+    pub(super) angka_t: f32,
     pub angka_kuat: i8,
     /// Kerusakan diterima sejak rantai terpasang.
     pub diserang: f32,
@@ -59,7 +59,7 @@ pub(crate) struct Musuh {
     pub kuatan: f32,
     pub pasangan: u32,
     pub pingsan: f32,
-    induk: u32,
+    pub(super) induk: u32,
     /// Titik lemah bos terbuka.
     pub lemah: bool,
 }

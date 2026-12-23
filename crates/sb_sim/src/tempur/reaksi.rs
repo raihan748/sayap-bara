@@ -98,7 +98,7 @@ impl Dunia {
     pub fn lukai(&mut self, nomor: u32, jumlah: f32, unsur: Unsur, bebas: bool, keluar: &mut Keluaran) {
         let gerhana_bos = self.bos.as_ref().is_some_and(|b| b.nomor == nomor && b.id == 7);
         let Some(m) = self.musuh.iter_mut().find(|m| m.nomor == nomor && m.hidup && m.pingsan <= 0.0) else { return };
-        let pengali = unsur.pengali(m.unsur);
+        let pengali = unsur.pengali(m.unsur());
         let mut n = jumlah * pengali;
         if !bebas && m.zirah() {
             n *= 0.25;
@@ -159,7 +159,7 @@ impl Dunia {
     pub fn habisi(&mut self, nomor: u32, keluar: &mut Keluaran) {
         let Some(m) = self.musuh.iter_mut().find(|m| m.nomor == nomor && m.hidup) else { return };
         m.hidup = false;
-        let (pos, unsur, jari, jenis, xp) = (m.pos, m.unsur, m.jari, m.jenis, m.xp);
+        let (pos, unsur, jari, jenis, xp) = (m.pos, m.unsur(), m.jari, m.jenis, m.xp);
         if m.angka >= 0.5 {
             keluar.kejadian.push(KejadianTempur::Angka { pos, nilai: m.angka, kuat: m.angka_kuat });
         }
