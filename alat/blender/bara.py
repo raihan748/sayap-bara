@@ -54,6 +54,22 @@ for _i in range(10):
     _y -= .05
 LEKUK = [.2, .22, .22]
 
+# ------------------------------------------------------------ parameter tubuh (nilai Bara; skrip tubuh lain menimpanya lalu `susun()`)
+DUDUK_P = V(0, 1.30, 2.32)
+# kaki: tulang atas, tengah, bawah, tapak, jari-jari, ada jaring atau tidak
+KAKI_D = [(.78, -.45, 1.75), (1.12, -1.4, 1.2), (1.08, -2.42, 1.75), V(1.12, -2.92, 1.95), .36, True]
+KAKI_B = [(.72, -.35, -1.75), (1.12, -1.45, -1.05), (1.05, -2.25, -2.15), V(1.1, -2.92, -1.85), .5, True]
+BATAS = [.35, 1.2, 2.4, 3.5, 5.1, 5.7]  # peralihan bobot otot lengan sayap menurut |x|
+UVW_ = [12.2, -6.2, 8.6]                # lebar, z awal, rentang z atlas sayap
+TEBAL, TEBAL_J, KEDUT = 1.0, 1.0, 1.5   # tebal lengan, tebal jari sayap, lengkung tepi dalam
+KS, TK = 1.0, 1.0                       # besar kepala, panjang tanduk
+DURI_H, EKS = 1.0, 1.0                  # tinggi duri, bilah ekor
+LOWONG = (1.75, 2.95)                   # punggung tanpa duri
+DY, TALI, KP = 0.0, .27, 1.0            # penunggang: geser pelana, pusat sabuk, lebar kangkang
+RING, SISI_B, NDURI = (54, 26), (18, 10), (34, 16)
+MOTIF = "parang"
+HIAS = []                               # fungsi(R, q) tambahan khas tubuh
+
 
 def titik_jari(i, r):
     p = SW.lerp(SF[i], r)
@@ -72,35 +88,53 @@ def tulang(nama, induk, p):
     TULANG.append((nama, NO[induk] if induk else -1, V(*p)))
 
 
-tulang("root", None, (0, 0, 0))
-tulang("hip", "root", (0, 0, -1))
-tulang("chest", "root", (0, .1, .6))
-for i in range(5):
-    tulang(f"neck{i}", f"neck{i - 1}" if i else "chest", N[i])
-tulang("head", "neck4", N[5])
-tulang("jaw", "head", N[5] + V(0, -.14, .3))
-for i in range(9):
-    tulang(f"tail{i}", f"tail{i - 1}" if i else "hip", EK[i])
-for s, n in ((1, "L"), (-1, "R")):
-    m = lambda p: cermin(p, s)
-    tulang("sh" + n, "chest", m(SB))
-    tulang("el" + n, "sh" + n, m(SE))
-    tulang("wr" + n, "el" + n, m(SW))
-    for i in range(4):
-        tulang(f"f{i}{n}", "wr" + n, m(SW))
-        tulang(f"g{i}{n}", f"f{i}{n}", m(titik_jari(i, .5)))
-    tulang("fa" + n, "chest", m((.78, -.45, 1.75)))
-    tulang("fb" + n, "fa" + n, m((1.12, -1.4, 1.2)))
-    tulang("fc" + n, "fb" + n, m((1.08, -2.42, 1.75)))
-    tulang("ha" + n, "hip", m((.72, -.35, -1.75)))
-    tulang("hb" + n, "ha" + n, m((1.12, -1.45, -1.05)))
-    tulang("hc" + n, "hb" + n, m((1.05, -2.25, -2.15)))
-DUDUK = V(0, 1.30, 2.32)
-tulang("rider", "chest", DUDUK)
-tulang("rkep", "rider", DUDUK + V(0, .98, .06))
-for i in range(6):
-    tulang(f"sel{i}", f"sel{i - 1}" if i else "rider", DUDUK + V(0, .90 - .02 * i, -.12 - .42 * i))
-POS = {n: p for n, _, p in TULANG}
+def susun():
+    """Bangun rangka dan sumbu badan dari parameter di atas."""
+    global DUDUK, POS, RANTAI, TENGAH, SUMBU, GARIS, PANJANG, JARI_TENGAH
+    TULANG.clear()
+    NO.clear()
+    _rangka()
+    POS = {n: p for n, _, p in TULANG}
+    RANTAI = [(f"tail{i}", EK[i + 1].z, EK[i].z) for i in range(8, -1, -1)] + [("hip", EK[0].z, -.2), ("chest", -.2, N[0].z)] + [(f"neck{i}", N[i].z, N[i + 1].z) for i in range(5)] + [("head", N[5].z, N[5].z + 1)]
+    TENGAH = [(a + b) / 2 for _, a, b in RANTAI]
+    SUMBU = [EK[9]] + EK[8::-1] + [V(0, 0, -1), V(0, .1, .6), V(0, .16, 1.7)] + N + [N[5] + V(0, .06, .35)]
+    GARIS = lengkung(SUMBU, 400)
+    PANJANG = [0.0]
+    for a, b in zip(GARIS, GARIS[1:]):
+        PANJANG.append(PANJANG[-1] + (b - a).length)
+    JARI_TENGAH = [sum(profil(p.z)) / 3 for p in GARIS]
+    DUDUK = V(*DUDUK_P)
+
+
+def _rangka():
+    tulang("root", None, (0, 0, 0))
+    tulang("hip", "root", (0, 0, -1))
+    tulang("chest", "root", (0, .1, .6))
+    for i in range(5):
+        tulang(f"neck{i}", f"neck{i - 1}" if i else "chest", N[i])
+    tulang("head", "neck4", N[5])
+    tulang("jaw", "head", N[5] + V(0, -.14, .3))
+    for i in range(9):
+        tulang(f"tail{i}", f"tail{i - 1}" if i else "hip", EK[i])
+    for s, n in ((1, "L"), (-1, "R")):
+        m = lambda p: cermin(p, s)
+        tulang("sh" + n, "chest", m(SB))
+        tulang("el" + n, "sh" + n, m(SE))
+        tulang("wr" + n, "el" + n, m(SW))
+        for i in range(4):
+            tulang(f"f{i}{n}", "wr" + n, m(SW))
+            tulang(f"g{i}{n}", f"f{i}{n}", m(titik_jari(i, .5)))
+        tulang("fa" + n, "chest", m(KAKI_D[0]))
+        tulang("fb" + n, "fa" + n, m(KAKI_D[1]))
+        tulang("fc" + n, "fb" + n, m(KAKI_D[2]))
+        tulang("ha" + n, "hip", m(KAKI_B[0]))
+        tulang("hb" + n, "ha" + n, m(KAKI_B[1]))
+        tulang("hc" + n, "hb" + n, m(KAKI_B[2]))
+    DUDUK = V(*DUDUK_P)
+    tulang("rider", "chest", DUDUK)
+    tulang("rkep", "rider", DUDUK + V(0, .98, .06))
+    for i in range(6):
+        tulang(f"sel{i}", f"sel{i - 1}" if i else "rider", DUDUK + V(0, .90 - .02 * i, -.12 - .42 * i))
 
 
 # ------------------------------------------------------------ perakit
@@ -226,10 +260,6 @@ def profil(z):
     return r
 
 
-RANTAI = [(f"tail{i}", EK[i + 1].z, EK[i].z) for i in range(8, -1, -1)] + [("hip", EK[0].z, -.2), ("chest", -.2, N[0].z)] + [(f"neck{i}", N[i].z, N[i + 1].z) for i in range(5)] + [("head", N[5].z, N[5].z + 1)]
-TENGAH = [(a + b) / 2 for _, a, b in RANTAI]
-
-
 def bobot_badan(z):
     if z <= TENGAH[0]:
         return [(RANTAI[0][0], 1)]
@@ -238,14 +268,6 @@ def bobot_badan(z):
             t = halus(0, 1, (z - TENGAH[i]) / (TENGAH[i + 1] - TENGAH[i]))
             return [(RANTAI[i][0], 1 - t), (RANTAI[i + 1][0], t)]
     return [("head", 1)]
-
-
-SUMBU = [EK[9]] + EK[8::-1] + [V(0, 0, -1), V(0, .1, .6), V(0, .16, 1.7)] + N + [N[5] + V(0, .06, .35)]
-GARIS = lengkung(SUMBU, 400)
-PANJANG = [0.0]
-for a, b in zip(GARIS, GARIS[1:]):
-    PANJANG.append(PANJANG[-1] + (b - a).length)
-JARI_TENGAH = [sum(profil(p.z)) / 3 for p in GARIS]
 
 
 def badan(R, ring, sisi):
@@ -282,6 +304,8 @@ PK = lambda x, y, z: N[5] + V(x, y, z)
 
 def tanduk_(R, P, r, n, sisi, pangkal="head", pipih=1.0):
     for s in (1, -1):
+        if TK != 1:
+            P = [tuple(P[0][k] + (p[k] - P[0][k]) * TK for k in range(3)) for p in P]
         Q = lengkung([PK(p[0] * s, p[1], p[2]) for p in P], n)
         R.tabung_(Q, lambda i, t: ((r * (1 - t) ** .8 + .006) * pipih, r * (1 - t) ** .8 + .006), sisi, lambda t, h: uv_(R_TANDUK, h, t), lambda i, t, p: [(pangkal, 1)], atas=(0, .3, 1))
 
@@ -357,11 +381,11 @@ def duri(R, n):
         x = (.955 - t * .92) * PANJANG[-1]
         k = max(0, next((k for k, l in enumerate(PANJANG) if l > x), len(GARIS) - 1) - 1)
         p = GARIS[k]
-        if 1.75 < p.z < 2.95:
+        if LOWONG[0] < p.z < LOWONG[1]:
             continue  # tempat duduk penunggang
         r = profil(p.z)
-        h = (.30 + .42 * math.sin(min(1, t * 1.25 + .1) * math.pi) ** 1.2) * (1 - .55 * g2(p.z, 1.3, .8)) * (.76 if i % 2 else 1)
-        d = V(0, p.y + r[1] * 1.05 - .07, p.z)
+        h = (.30 + .42 * math.sin(min(1, t * 1.25 + .1) * math.pi) ** 1.2) * (1 - .55 * g2(p.z, 1.3, .8)) * (.76 if i % 2 else 1) * DURI_H
+        d = V(p.x, p.y + r[1] * 1.05 - .07, p.z)
         w = .05 + h * .10
         b = bobot_badan(p.z)
         a, c, u = d + V(0, 0, h * .55), d + V(0, 0, -h * .55), d + V(0, h, -h * .95)
@@ -413,7 +437,7 @@ def dalam_(u, v):
     if u < .001:
         return titik_jari(3, v)
     b = SF[3].lerp(SH, u)
-    b.z += math.sin(math.pi * u) * 1.5
+    b.z += math.sin(math.pi * u) * KEDUT
     p = lengan(u).lerp(b, v)
     if u < .3:
         p = p.lerp(titik_jari(3, v), (1 - u / .3) ** 2)
@@ -426,7 +450,7 @@ def depan(u, v):
     return lengan(1 - u).lerp(b, v)
 
 
-UVW = lambda p: uv_(R_SAYAP, abs(p.x) / 12.2, (p.z + 6.2) / 8.6)
+UVW = lambda p: uv_(R_SAYAP, abs(p.x) / UVW_[0], (p.z - UVW_[1]) / UVW_[2])
 
 
 def sayap(R, q):
@@ -436,21 +460,21 @@ def sayap(R, q):
 
         def bobot(i, t, p):
             x = abs(p.x)
-            if x < 1.2:
-                k = halus(.35, 1.2, x)
+            if x < BATAS[1]:
+                k = halus(BATAS[0], BATAS[1], x)
                 return [("chest", 1 - k), ("sh" + n, k)]
-            if x < 3.6:
-                k = halus(2.4, 3.5, x)
+            if x < BATAS[3] + .1:
+                k = halus(BATAS[2], BATAS[3], x)
                 return [("sh" + n, 1 - k), ("el" + n, k)]
-            k = halus(5.1, 5.7, x)
+            k = halus(BATAS[4], BATAS[5], x)
             return [("el" + n, 1 - k * .5), ("wr" + n, k * .5)]
         # otot lengan: tebal di bahu, membulat di siku
-        R.tabung_(P, lambda i, t: (lambda r: (r, r * .88))(lerp(.47, .19, halus(0, .75, t)) + .055 * math.sin(t * 9) + .05 * g2(t, .6, .07)), 8 if q else 5, lambda t, h: uv_(R_KAKI, t, h), bobot)
+        R.tabung_(P, lambda i, t: (lambda r: (r, r * .88))((lerp(.47, .19, halus(0, .75, t)) + .055 * math.sin(t * 9) + .05 * g2(t, .6, .07)) * TEBAL), 8 if q else 5, lambda t, h: uv_(R_KAKI, t, h), bobot)
         for f in range(4):
             k_ = 8 if q else 4
-            R.tabung_([m(titik_jari(f, i / k_ * .998)) for i in range(k_ + 1)], lambda i, t: (.15 * (1 - t * .82) + (.03 if t < .06 else 0) + .04 * g2(t, .5, .06),) * 2, 5 if q else 3,
+            R.tabung_([m(titik_jari(f, i / k_ * .998)) for i in range(k_ + 1)], lambda i, t: ((.15 * (1 - t * .82) + (.03 if t < .06 else 0) + .04 * g2(t, .5, .06)) * TEBAL_J,) * 2, 5 if q else 3,
                       lambda t, h: uv_(R_TANDUK, h, .10 + .9 * t ** 2.2), lambda i, t, p: (lambda k: [(f"f{f}{n}", 1 - k), (f"g{f}{n}", k)])(halus(.4, .6, t)))
-        R.tabung_(lengkung([m(SW), m(SW + V(.18, .14, .55)), m(SW + V(.02, -.16, 1.08))], 6 if q else 3), lambda i, t: (.14 * (1 - t) + .008,) * 2, 5 if q else 3, lambda t, h: uv_(R_TANDUK, h, t), lambda i, t, p: [("wr" + n, 1)])
+        R.tabung_(lengkung([m(SW), m(SW + V(.18, .14, .55)), m(SW + V(.02, -.16, 1.08))], 6 if q else 3), lambda i, t: ((.14 * (1 - t) + .008) * TEBAL_J,) * 2, 5 if q else 3, lambda t, h: uv_(R_TANDUK, h, t), lambda i, t, p: [("wr" + n, 1)])
         nu, nv = (6, 8) if q else (3, 4)
         gembung = lambda u, v: math.sin(math.pi * u) * math.sin(math.pi * min(1, v * .85 + .08))
         for f in range(3):
@@ -473,6 +497,7 @@ def ekor(R):
     o = EK[9]
     for arah, panjang, lebar, sisi, z0 in ((V(0, .1, -1), 2.7, .64, V(1, 0, 0), 1.1), (V(0, .55, -1), 1.9, .42, V(0, 1, .55), 1.2), (V(.55, .05, -1), 1.5, .28, V(1, 0, .55), 1.5), (V(-.55, .05, -1), 1.5, .28, V(1, 0, -.55), 1.5)):
         d, sisi = arah.normalized(), sisi.normalized()
+        panjang, lebar, z0 = panjang * EKS, lebar * EKS, z0 * EKS
         atas = sisi.cross(d).normalized()
         lalu = None
         for i in range(8):
@@ -498,10 +523,11 @@ def penunggang(R, q):
     n = 8 if q else 5
     tub = lambda P, r, w, bb=b, sisi=n, atas=(0, 0, 1): R.tabung_(lengkung(P, max(3, len(P) * (2 if q else 1) + 1)), r, sisi, polos, bb, warna=w, atas=atas, bahan=KAIN)
     Q = lambda x, y, z: p0 + V(x, y, z)
+    K = lambda x, y, z: p0 + V(x * KP, y, z)
     # badan condong sedikit ke depan
     tub([Q(0, -.05, -.05), Q(0, .22, -.04), Q(0, .55, .02), Q(0, .82, .05), Q(0, .93, .05)], lambda i, t: ((.20 + .05 * math.sin(t * 3)) * (1 - .55 * halus(.78, 1, t)), (.15 + .03 * math.sin(t * 3)) * (1 - .4 * halus(.78, 1, t))), lambda i, t, a: emas if .24 < t < .36 else kain if t < .3 else rompi if abs(math.cos(a)) > .28 or math.sin(a) < 0 else linear("#f0e2c4"))
     for s in (1, -1):
-        tub([Q(.12 * s, .0, .0), Q(.42 * s, -.02, .25), Q(.66 * s, -.42, .10), Q(.70 * s, -.80, -.12), Q(.70 * s, -.86, .10)], lambda i, t: (.125 - .05 * t,) * 2, lambda i, t, a: kain if t < .6 else gelap, sisi=6 if q else 4)
+        tub([Q(.12 * s, .0, .0), K(.42 * s, -.02, .25), K(.66 * s, -.42, .10), K(.70 * s, -.80, -.12), K(.70 * s, -.86, .10)], lambda i, t: (.125 - .05 * t,) * 2, lambda i, t, a: kain if t < .6 else gelap, sisi=6 if q else 4)
         tub([Q(.20 * s, .78, .04), Q(.34 * s, .52, .12), Q(.24 * s, .36, .46), Q(.15 * s, .36, .60)], lambda i, t: (.082 - .03 * t,) * 2, lambda i, t, a: rompi if t < .35 else emas if t < .45 else kulit, sisi=6 if q else 4)
         # tali kekang ke leher
         tub([Q(.15 * s, .36, .60), Q(.45 * s, .20, 1.2), Q(.52 * s, .30, 2.0)], lambda i, t: (.018, .018), gelap, lambda i, t, p: [("rider", 1 - t), ("neck1", t)], 3)
@@ -517,8 +543,8 @@ def penunggang(R, q):
     # pelana dan sabuknya
     zp = p0.z
     r = profil(zp)
-    tub([V(0, 1.12, zp - .52), V(0, 1.25, zp - .30), V(0, 1.22, zp), V(0, 1.30, zp + .34)], lambda i, t: (.40, .12), lambda i, t, a: linear("#5a3018"), lambda i, t, p: [("chest", .8), ("neck0", .2)], 8 if q else 5, (0, 1, 0))
-    P = [V(math.cos(a) * r[0] * 1.10, .27 + math.sin(a) * (r[1] if math.sin(a) > 0 else r[2]) * 1.05, zp - .05) for a in [i / (14 if q else 8) * math.tau for i in range((14 if q else 8) + 1)]]
+    tub([V(0, 1.12 + DY, zp - .52), V(0, 1.25 + DY, zp - .30), V(0, 1.22 + DY, zp), V(0, 1.30 + DY, zp + .34)], lambda i, t: (.40, .12), lambda i, t, a: linear("#5a3018"), lambda i, t, p: [("chest", .8), ("neck0", .2)], 8 if q else 5, (0, 1, 0))
+    P = [V(math.cos(a) * r[0] * 1.10, TALI + math.sin(a) * (r[1] if math.sin(a) > 0 else r[2]) * 1.05, zp - .05) for a in [i / (14 if q else 8) * math.tau for i in range((14 if q else 8) + 1)]]
     R.tabung_(P, lambda i, t: (.10, .035), 4, polos, lambda i, t, p: [("chest", 1)], warna=emas, atas=(0, 0, 1), bahan=KAIN)
     # selendang panjang yang berkibar
     for w in ((.17, 1), (.17, -1)):
@@ -577,7 +603,37 @@ def larik(w):
     return np.array(w, np.float64)
 
 
-def lukis():
+def motif_batik(a, b):
+    """Satu motif per tubuh: a sepanjang pita (sel), b melintang 0..1. Hasil 0..1."""
+    x = np.mod(a, 1) - .5
+    y = b - .5
+    cincin = lambda q, r, w: np.exp(-((q - r) / w) ** 2)
+    if MOTIF == "liris":      # udan liris: garis hujan miring rapat dan titik
+        m = np.mod(a * 2.6 + b * 2.2, 1)
+        return np.clip(cincin(m, .25, .09) + np.exp(-(((m - .72) / .09) ** 2 + ((np.mod(b * 7, 1) - .5) / .22) ** 2)), 0, 1)
+    if MOTIF == "kawung":     # empat bulatan lonjong
+        r = 0
+        for dx, dy in ((.24, .24), (-.24, .24), (.24, -.24), (-.24, -.24)):
+            c, s = (x - dx), (y - dy)
+            u, v = (c * np.sign(dx) + s * np.sign(dy)) * .707, (c * np.sign(dx) - s * np.sign(dy)) * .707
+            r = r + cincin(np.hypot(u / .30, v / .16), 1, .16)
+        return np.clip(r + 1 - hl(.04, .09, np.hypot(x, y)), 0, 1)
+    if MOTIF == "mega":       # mega mendung: lengkung awan berlapis
+        q = np.hypot(x * 1.1, (b - .2) * .85 + .09 * np.cos(x * math.tau * 3))
+        return np.clip((cincin(q, .18, .035) + cincin(q, .36, .035) + cincin(q, .56, .035)), 0, 1)
+    if MOTIF == "ceplok":     # ceplok: belah ketupat bertingkat
+        q = np.abs(x) + np.abs(y)
+        return np.clip(cincin(q, .46, .04) + cincin(q, .28, .035) + (1 - hl(.08, .13, q)), 0, 1)
+    # truntum: bunga bintang kecil berselang
+    r = 0
+    for ox, oy, k in ((0, 0, 1.0), (.5, .5, .55), (.5, -.5, .55)):
+        dx, dy = np.mod(a - ox, 1) - .5, y - oy * .7
+        q, t = np.hypot(dx, dy), np.arctan2(dy, dx)
+        r = r + k * (1 - hl(.6, 1.0, q / (.09 + .19 * np.abs(np.cos(t * 4)) ** 3)))
+    return np.clip(r, 0, 1)
+
+
+def lukis(nama="bara"):
     """Warna (alfa = bara di celah sisik dan motif sayap) dan tinggi, langsung di ruang uv."""
     C, H = np.zeros((T_, T_, 4)), np.full((T_, T_), .5)
     C[..., 3] = 0
@@ -597,6 +653,7 @@ def lukis():
 
     # badan
     sy, sx, U, Vh = kotak(R_BADAN)
+    sy0, sx0 = sy, sx
     s = U * PANJANG[-1]
     jari = np.interp(s, PANJANG, JARI_TENGAH)
     z = np.interp(s, PANJANG, [p.z for p in GARIS])
@@ -621,10 +678,18 @@ def lukis():
     cp = cm(cp, larik(SISI), hl(.10, .235, Vh) * .75)
     pr = 1 - hl(.215, .250, Vh)
     c, h = cm(c, cp, pr), h * (1 - pr) + hp * pr
+    batik = 0
+    if MOTIF != "parang":
+        # pita batik di pinggang badan, ikut menyala
+        batik = motif_batik(s / .95, np.clip((Vh - .34) / .36, 0, 1)) * hl(.34, .39, Vh) * (1 - hl(.65, .70, Vh))
+        c = cm(c, larik(linear("#ffd48a")), batik * .6)
     C[sy, sx, :3], H[sy, sx] = c, h
     # bara menyala di celah sisik dada, leher, dan bahu
     daerah = hl(-1.2, 1.2, z) * (1 - hl(5.4, 6.3, z) * .4) * hl(.16, .30, Vh) * (1 - hl(.62, .88, Vh))
     C[sy, sx, 3] = np.clip(celah_ * daerah * (.45 + .9 * fbm(s * .9, K * 1.1, 21)) + pr * (1 - hl(0, .10, f)) * hl(.4, 1.8, z) * .8, 0, 1)
+
+    if MOTIF != "parang":
+        C[sy0, sx0, 3] = np.clip(C[sy0, sx0, 3] * .6 + batik * .8, 0, 1)
 
     # kepala
     sy, sx, U, Vh = kotak(R_KEPALA)
@@ -681,7 +746,7 @@ def lukis():
             u = i / n
             for j in range(0, n + 1):
                 p = f(u, j / n)
-                a, b = int(3 + abs(p.x) / 12.2 * (w - 6)), int(3 + (p.z + 6.2) / 8.6 * (h_ - 6))
+                a, b = int(3 + abs(p.x) / UVW_[0] * (w - 6)), int(3 + (p.z - UVW_[1]) / UVW_[2] * (h_ - 6))
                 if 0 <= a < w and 0 <= b < h_:
                     peta[b, a] = no, u, j / n
     for f in range(3):
@@ -699,7 +764,7 @@ def lukis():
             kosong = np.isnan(peta[..., 0])
     peta = np.nan_to_num(peta, nan=0.5)
     no, u, v = peta[..., 0], peta[..., 1], peta[..., 2]
-    x, zz = U * 12.2, Vh * 8.6 - 6.2
+    x, zz = U * UVW_[0], Vh * UVW_[2] + UVW_[1]
     bercak = fbm(x * .9, zz * .9, 31) - .5
     lebar = np.where(no < 3, 3.6 * v + .4, 4.4)
     t = np.clip(v + bercak * .28, 0, 1)
@@ -722,7 +787,8 @@ def lukis():
     isi = np.exp(-((miring - .34) / .035) ** 2) * hl(.12, .2, qv) * (1 - hl(.8, .9, qv))
     titik = np.exp(-(((miring - .79) / .06) ** 2 + ((np.mod(qv * 4, 1) - .5) / .28) ** 2))
     garis = np.exp(-((v - .700) / .0065) ** 2) + np.exp(-((v - .950) / .0065) ** 2) + .8 * np.exp(-((v - .682) / .004) ** 2)
-    motif = np.clip(pita * np.clip(bilah - isi + titik * .9, 0, 1) + garis * (no < 4), 0, 1)
+    isian = np.clip(bilah - isi + titik * .9, 0, 1) if MOTIF == "parang" else motif_batik(u * lebar * 1.05, qv)
+    motif = np.clip(pita * isian + garis * (no < 4), 0, 1)
     c = cm(c, larik(linear("#4a100e")), pita * (1 - motif) * .50)
     c = cm(c, larik(linear("#ffe2a6")), motif * .88)
     C[sy, sx, :3] = c
@@ -731,8 +797,8 @@ def lukis():
     C[..., :3] = np.clip(C[..., :3], 0, 1) ** (1 / 2.2)
     # alfa tidak pernah nol, karena WebP membuang warna di balik alfa nol
     C[..., 3] = .1 + .9 * C[..., 3]
-    simpan_webp("bara_warna", C, 84)
-    simpan_webp("bara_tinggi", np.dstack([H, H, H, np.ones_like(H)]), 80)
+    simpan_webp(nama + "_warna", C, 84)
+    simpan_webp(nama + "_tinggi", np.dstack([H, H, H, np.ones_like(H)]), 80)
 
 
 def bobot_gpu(o, v):
@@ -780,20 +846,71 @@ def rangka_blender(objek):
         m.modifiers.new("rangka", "ARMATURE").object = o
 
 
-if __name__ == "__main__":
+# ------------------------------------------------------------ alat bantu untuk tubuh lain
+def rantai_ekor(n_langkah, susut, lekuk_y=0.0, lekuk_x=0.0):
+    """Sepuluh sendi ekor; `lekuk_*` membuatnya meliuk sejak pose diam."""
+    z, r = -2.7, []
+    for i in range(10):
+        r.append(V(lekuk_x * math.sin(i * .72), -.02 - .05 * i + lekuk_y * math.sin(i * .85), z))
+        z -= n_langkah - i * susut
+    return r
+
+
+def bentuk_sayap(sb, se, sw, sf, sh, lekuk, tebal=1.0, tebal_j=1.0, kedut=1.5):
+    """Ganti rangka sayap; bobot otot dan atlas selaput ikut disesuaikan."""
+    global SB, SE, SW, SF, SH, LEKUK, TEBAL, TEBAL_J, KEDUT, BATAS, UVW_
+    SB, SE, SW, SH, SF = V(*sb), V(*se), V(*sw), V(*sh), [V(*p) for p in sf]
+    LEKUK, TEBAL, TEBAL_J, KEDUT = lekuk, tebal, tebal_j, kedut
+    BATAS = [SB.x * .45, SB.x * 1.54, SE.x - min(.55, SE.x * .2), SE.x + min(.55, SE.x * .2), SW.x - min(.6, SW.x * .1), SW.x]
+    zz = [p.z for p in SF] + [SH.z]
+    z0 = min(zz) - 1.0
+    UVW_ = [max(abs(p.x) for p in SF) + .7, z0, max(SB.z, SW.z, *zz) + 2.0 - z0]
+
+
+def pas_duduk():
+    """Letakkan pelana di atas punggung tubuh ini."""
+    global DUDUK_P, DY, TALI, KP
+    z = 2.32
+    r = profil(z)
+    y = min(GARIS, key=lambda p: abs(p.z - z)).y
+    DUDUK_P = V(0, y + r[1] - .03, z)
+    DY, TALI, KP = DUDUK_P.y - 1.30, y, min(1.5, max(.72, r[0]))
+    susun()
+
+
+def lembar(R, titik, bobot, bahan=KULIT, kotak=None, uv=None):
+    """Satu muka pipih (terlihat dari dua sisi di game)."""
+    kotak = kotak or R_TANDUK
+    uv = uv or [(.3, .4)] * len(titik)
+    R.muka([R.titik(p, bobot) for p in titik], PUTIH, bahan, uv=[uv_(kotak, *e) for e in uv])
+
+
+def buat(nama):
     bersih()
     objek, isi = [], []
     for k, q in ((0, True), (1, False)):
+        d = 0 if q else 1
         R = Naga()
         R.kembung = {}
-        badan(R, 54 if q else 26, 18 if q else 10)
+        badan(R, RING[d], SISI_B[d])
+        n0 = len(R.bm.verts)
         kepala(R, q)
-        duri(R, 34 if q else 16)
-        kaki(R, "fa", "fb", "fc", V(1.12, -2.92, 1.95), .36, q, "chest")
-        kaki(R, "ha", "hb", "hc", V(1.1, -2.92, -1.85), .5, q, "hip")
+        if KS != 1:
+            R.bm.verts.ensure_lookup_table()
+            pusat = B(N[5])
+            for v in list(R.bm.verts)[n0:]:
+                v.co = pusat + (v.co - pusat) * KS
+        if DURI_H > 0:
+            duri(R, NDURI[d])
+        for a, K_, induk in (("f", KAKI_D, "chest"), ("h", KAKI_B, "hip")):
+            if K_[5]:
+                kaki(R, a + "a", a + "b", a + "c", K_[3], K_[4], q, induk)
         sayap(R, q)
-        ekor(R)
-        objek.append(jadikan(R, f"bara_{k}"))
+        if EKS > 0:
+            ekor(R)
+        for f in HIAS:
+            f(R, q)
+        objek.append(jadikan(R, f"{nama}_{k}"))
         R = Naga()
         R.kembung = {}
         penunggang(R, q)
@@ -801,7 +918,13 @@ if __name__ == "__main__":
     for o in objek:
         b = pohon_bvh([x for x in objek if x.name[-1] == o.name[-1]])
         isi.append(urai(o, lambda P, Nn: celah(P, Nn, b, 1.5, 24) ** .8, tulang=bobot_gpu))
-    tulis("bara.sbm", isi, [(n, i, B(p)) for n, i, p in TULANG])
-    lukis()
+    tulis(nama + ".sbm", isi, [(n, i, B(p)) for n, i, p in TULANG])
+    lukis(nama)
     rangka_blender(objek)
-    simpan("bara")
+    simpan(nama)
+
+
+susun()
+
+if __name__ == "__main__":
+    buat("bara")
