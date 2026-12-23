@@ -1,7 +1,7 @@
 //! Menanam pohon menurut tempatnya: kelapa di pantai, hutan di bukit, flamboyan di tepi jalan.
 use crate::arunika::{Arunika, TEBING};
 use crate::{JenisPohon, N, PARUH, Pohon, Rumah, SEL, baca_tinggi};
-use sb_kontrak::Acak;
+use sb_kontrak::{Acak, Derau};
 use sb_kontrak::hitung::halus;
 use std::f32::consts::TAU;
 
@@ -82,6 +82,56 @@ pub fn tanam(a: &Arunika, tinggi: &[f32], bahan: &[u8], ciri: &[[u8; 4]], rumah:
                 taruh([JenisPohon::Batu, JenisPohon::Flamboyan, JenisPohon::Rindang][(pilih * 2.99) as usize], s, 0.3);
             } else if u > 0.955 {
                 taruh(JenisPohon::Perdu, s, 0.2);
+            }
+        }
+    }
+    hasil
+}
+
+/// Tanaman enam pulau lain: jenis yang sama, takaran dan tempatnya berbeda.
+pub fn tanam_lain(derau: &Derau, nomor: u8, tinggi: &[f32], bahan: &[u8], desa: (f32, f32, f32)) -> Vec<Pohon> {
+    use JenisPohon::{Batu, Flamboyan, Jati, Kelapa, Perdu, Rindang};
+    let mut r = Acak::baru(4242 + u32::from(nomor));
+    let mut hasil = Vec::with_capacity(8_000);
+    let m = (N as f32 * SEL / JARAK) as i32;
+    for gz in 0..m {
+        for gx in 0..m {
+            let x = (gx as f32 + r.f()) * JARAK - PARUH;
+            let z = (gz as f32 + r.f()) * JARAK - PARUH;
+            let (u, s, putar, rona, pilih) = (r.f(), 0.75 + r.f() * 0.6, r.f() * TAU, r.f(), r.f());
+            let h = baca_tinggi(tinggi, x, z);
+            let vd = (x - desa.0).hypot(z - desa.1);
+            if h < 1.6 || vd < 55.0 || hasil.len() >= 15_000 {
+                continue;
+            }
+            let t = |dx: f32, dz: f32| baca_tinggi(tinggi, x + dx, z + dz);
+            let miring = ((t(4.0, 0.0) - t(-4.0, 0.0)).hypot(t(0.0, 4.0) - t(0.0, -4.0)) / 8.0).atan();
+            let (i, j) = ((((x + PARUH) / SEL) as usize).min(N - 1), (((z + PARUH) / SEL) as usize).min(N - 1));
+            let b = &bahan[(j * N + i) * 4..][..4];
+            // lahar dan retakan tidak ditumbuhi apa pun
+            if miring > 0.75 || ((nomor == 4 || nomor == 6) && b[3] > 30) || (nomor == 3 && b[1] > 120) {
+                continue;
+            }
+            let rimbun = f32::from(b[2]) / 255.0;
+            let acak = halus(0.1, 0.45, derau.d2(x / 190.0 + 5.0, z / 190.0));
+            let jenis = if vd < 170.0 {
+                // sela rumah: hanya di luar lingkar rumah
+                (vd > 122.0 && u < 0.1).then_some(if nomor == 3 { Jati } else if nomor == 4 { Perdu } else { Kelapa })
+            } else {
+                match nomor {
+                    1 if rimbun > 0.3 => (u < 0.5).then_some(if pilih < 0.7 { Kelapa } else { Perdu }),
+                    1 => (u < 0.012).then_some(Batu),
+                    2 if h < 8.0 => (u < 0.2).then_some(Kelapa),
+                    2 => (u < 0.15 + rimbun * 0.55).then_some(if pilih < 0.6 { Rindang } else { Perdu }),
+                    3 if u < rimbun * 0.45 => Some(Jati),
+                    3 => (u > 0.988).then_some(Batu),
+                    4 => (u < 0.02 + acak * 0.06).then_some(if pilih < 0.65 { Batu } else { Perdu }),
+                    5 => (u < rimbun * 0.6 + 0.04).then_some(if pilih < 0.45 { Jati } else if pilih < 0.75 { Rindang } else { Perdu }),
+                    _ => (u < rimbun * 0.3 + 0.015).then_some(if pilih < 0.4 { Jati } else if pilih < 0.62 { Flamboyan } else { Batu }),
+                }
+            };
+            if let Some(jenis) = jenis {
+                hasil.push(Pohon { x, y: h - 0.3, z, skala: s, putar, rona, jenis });
             }
         }
     }
