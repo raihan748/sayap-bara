@@ -112,6 +112,8 @@ pub struct Kendali {
     gamepad: Masukan,
     gamepad_ulti: bool,
     gamepad_lalu: u32,
+    /// Menu terbuka: papan ketik milik menu, kecuali tombol untuk menutupnya.
+    pub di_menu: bool,
 }
 
 impl Default for Kendali {
@@ -134,6 +136,7 @@ impl Default for Kendali {
             gamepad: Masukan::default(),
             gamepad_ulti: false,
             gamepad_lalu: 0,
+            di_menu: false,
         }
     }
 }
@@ -148,7 +151,7 @@ impl Kendali {
         const DIPAKAI: [&str; 26] = [
             "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight", "KeyC", "KeyX", "KeyE", "KeyQ", "KeyT", "Escape", "KeyP", "KeyF", "KeyR", "KeyG", "Digit1", "Digit2", "Digit3", "Tab", "KeyM",
         ];
-        if !DIPAKAI.contains(&kode) {
+        if !DIPAKAI.contains(&kode) || (turun && self.di_menu && !matches!(kode, "Escape" | "KeyM")) {
             return false;
         }
         if !turun {

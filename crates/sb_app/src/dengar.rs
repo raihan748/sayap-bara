@@ -37,6 +37,10 @@ pub fn pasang(w: &Window, kanvas: &web_sys::HtmlCanvasElement) -> Result<(), JsV
             if turun && (e.ctrl_key() || e.meta_key() || e.alt_key()) {
                 return;
             }
+            // mengetik di kotak impor bukan perintah permainan
+            if e.code() != "Escape" && e.target().is_some_and(|t| t.dyn_ref::<web_sys::Element>().is_some_and(|t| t.tag_name() == "TEXTAREA")) {
+                return;
+            }
             // Spasi di atas tombol menu tetap menekan tombol itu
             let di_tombol = e.target().and_then(|t| t.dyn_into::<web_sys::HtmlButtonElement>().ok()).is_some();
             if di_tombol && e.code() == "Space" {

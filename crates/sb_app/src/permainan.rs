@@ -270,6 +270,8 @@ impl Permainan {
     }
 
     fn segarkan_menu(&mut self) {
+        let buka = self.menu != LayarUi::Tidak;
+        dengar::dengan(|k| k.di_menu = buka);
         let misi = self.laga.cerita.misi_jalan();
         self.ui.tampilkan(&self.menu, self.laga.simpan(), misi, jam_dinding().0);
     }
