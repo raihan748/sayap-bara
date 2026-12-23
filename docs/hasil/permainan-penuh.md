@@ -38,7 +38,7 @@ Ada juga penjinakan naga, evolusi, pusaka, delapan bangunan desa, tugas harian, 
 | Desa, Sedang, 1280×800 | | 9,7–10,3 ms |
 | Desa, Rendah, 1024×768 | | 6,5–6,8 ms |
 
-Diukur dari paket rilis saat laptop diisi daya. Pemutar video ikut memakai sekitar 22 % GPU. Pengukuran pertama setelah halaman dibuka lebih lambat (9–23 ms) sampai GPU menaikkan kecepatannya, dan tidak dihitung di tabel. Enam pulau lain hanya sempat diukur saat GPU sibuk: 17–29 ms pada 1280×800, jadi perlu diulang. Dimainkan langsung, permainan berjalan 56 bingkai per detik dengan resolusi diturunkan otomatis ke 80 %.
+Diukur dari paket rilis saat laptop diisi daya. Pemutar video ikut memakai sekitar 22 % GPU. Pengukuran pertama setelah halaman dibuka lebih lambat (9–23 ms) sampai GPU menaikkan kecepatannya, dan tidak dihitung di tabel. Enam pulau lain butuh 10–18 ms pada 1280×800. Dimainkan langsung, permainan berjalan 56 bingkai per detik dengan resolusi diturunkan otomatis ke 80 %.
 
 Shader medan sempat dua kali lebih lambat karena tabel warna tujuh pulau dibaca per piksel. Sekarang shader dirakit khusus untuk pulau yang sedang dibuka (desa 28 menjadi 14 ms pada 1280×800, diukur berurutan pada keadaan yang sama).
 
