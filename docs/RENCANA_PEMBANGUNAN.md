@@ -65,7 +65,7 @@ sayap-bara/
   vercel.json
 ```
 
-Arah ketergantungan: semua boleh memakai `sb_kontrak`. `sb_sim` tidak boleh memakai `sb_gambar`, `sb_vfx`, `sb_suara`, `sb_ui`. Uji otomatis menolak pelanggaran.
+Arah ketergantungan: semua boleh memakai `sb_kontrak`. `sb_sim` tidak boleh memakai `sb_gambar`, `sb_vfx`, `sb_suara`, `sb_ui`. Saat ini dijaga daftar ketergantungan di `Cargo.toml` tiap crate. Uji otomatisnya dibuat sebelum swarm mulai.
 
 ### Kontrak inti
 
@@ -111,10 +111,10 @@ Karena jurus hanya mengirim `PerintahVfx`, semua 37 jurus diperiksa otomatis di 
 ### Perender
 
 1. **Medan:** satu jaring bertingkat yang mengikuti kamera, tinggi dibaca dari tekstur. 5–6 panggilan gambar untuk seluruh pulau.
-2. **Bayangan:** peta cakrawala untuk medan, satu peta bayangan 1024 hanya untuk naga dan benda ≤ 60 m.
+2. **Bayangan:** peta cakrawala untuk medan, satu peta bayangan 512 hanya untuk naga. Bayangan rumah dan pohon digambar sebagai noda lembut di tanah.
 3. **Langit digambar terakhir** dengan uji kedalaman, supaya piksel yang tertutup medan tidak dihitung.
 4. **Tanpa HDR di tingkat rendah dan sedang.** Warna akhir dihitung di shader, kanal alfa menyimpan kekuatan cahaya untuk bloom.
-5. **Naga:** 6–9 ribu segitiga, 48 tulang, satu shader untuk semua.
+5. **Naga:** 6–9 ribu segitiga, ±63 tulang, satu shader untuk semua.
 6. **Anggaran tumpukan partikel** dihitung per bingkai. Kalau luas partikel melewati batas, jumlahnya dikurangi, bukan bingkainya yang tersendat.
 7. **Semua shader dan benda jurus disiapkan saat dimuat.** Ini mencegah lonjakan seperti pada Guntur.
 
@@ -122,16 +122,16 @@ Karena jurus hanya mengirim `PerintahVfx`, semua 37 jurus diperiksa otomatis di 
 
 Blender 4.2.23 sudah ada di `D:\Blender`. Ia hanya dipakai saat membangun, tidak ikut diunduh pemain.
 
-1. `node alat/model.mjs [nama]` menjalankan Blender tanpa jendela: skrip membuat model, menyimpan `.blend`, memanggang rincian, lalu mengekspor.
-2. Kalau `.blend` lebih baru daripada skripnya, berarti ada suntingan tangan. Pengekspor memakai berkas itu dan tidak menimpanya.
+1. `node alat/model.mjs [nama]` menjalankan Blender tanpa jendela: skrip membuat model, melukis warna dan relief sisik di ruang UV, menghitung bayangan celah, menyimpan `.blend`, lalu mengekspor.
+2. `model/sumber/sidik.json` mencatat sidik tiap `.blend`. Kalau isinya berubah berarti ada suntingan tangan, dan alat ini menolak menimpanya. **Belum ada:** mengekspor langsung dari `.blend` yang disunting tangan. Ini tugas Fase 1.
 3. Hasilnya `.sbm`: posisi 16 bit, normal 16 bit, warna, UV, dan bobot tulang, ±24 bita per titik. Tanpa pustaka pembaca glTF di dalam wasm.
-4. Rangka dan nama tulang naga ditetapkan di `sb_kontrak`. Pengekspor menolak model yang tulangnya tidak cocok.
+4. Nama tulang naga dibaca di `sb_gambar/src/gerak.rs`. Model yang kekurangan tulang wajib ditolak saat dimuat. Daftarnya dipindah ke `sb_kontrak` sebelum naga kedua dibuat.
 
 | Model | Batas segitiga (dekat / sedang) | Batas unduhan |
 |---|---|---|
-| Naga, tiap bentuk tubuh | 9.000 / 3.000 | 250 KB beserta tekstur |
-| Pohon, tiap jenis | 260 / 80, lalu gambar tiruan | 200 KB untuk semua jenis satu pulau |
-| Rumah, tiap jenis | 900 / 250 | 150 KB untuk semua jenis satu pulau |
+| Naga, tiap bentuk tubuh | 9.000 / 3.000 (Bara: 8.280 / 2.404) | 320 KB beserta tekstur (Bara: 304 KB) |
+| Pohon, tiap jenis | 400 / 100, lalu gambar tiruan | 200 KB untuk semua jenis satu pulau |
+| Rumah, tiap jenis | 1.700 / 420 | 150 KB untuk semua jenis satu pulau |
 | Musuh kecil | 1.500 / 500 | 60 KB |
 | Bos | 14.000 | 350 KB |
 
@@ -162,7 +162,7 @@ Tiap fase berakhir dengan versi yang bisa dimainkan.
 | Tugas | Selesai jika |
 |---|---|
 | 0.1 Pasang target wasm, `wasm-bindgen`, `wasm-opt`; `git init`; ruang kerja | Halaman kosong tampil dari `dist/` |
-| 0.2 Tulis `sb_kontrak` lengkap | Kompilasi bersih, uji lolos |
+| 0.2 Tulis `sb_kontrak` lengkap | Kompilasi bersih, uji lolos. Tipe musuh, misi, dan simpanan menyusul sebelum swarm mulai |
 | 0.3 Rekam lintasan terbang referensi untuk 12 pola kemudi | Berkas acuan tersimpan di `alat/lintasan/` |
 | 0.4 Jalur Blender: pohon, rumah, dan Bara | Tampil di game dari berkas `.sbm`, dalam batas segitiga dan unduhan |
 | 0.5 Satu adegan: medan Arunika, langit, laut, Bara terbang | Lebih indah dari `03-desa.jpg`, ≤ 15 ms pada 1536×1152 |
@@ -270,6 +270,9 @@ Bot membuktikan game bisa ditamatkan, bukan bahwa game itu seru. Rasa seru hanya
 
 - Rakit di laptop menjadi `dist/`, lalu kirim sebagai situs statis. Vercel tidak perlu memasang Rust.
 - `.wasm` ada di daftar jenis berkas yang dikompres otomatis oleh Vercel. Ukuran unduhan nyata tetap diperiksa setelah deploy.
+- Yang diunggah hanya isi `dist/`, termasuk `vercel.json` di bawah ini (asalnya `web/vercel.json`). Kode sumber dan berkas Blender tidak ikut.
+- Server lokal `alat/sajikan.mjs` memakai aturan keamanan dari berkas yang sama, jadi pelanggaran ketahuan sebelum diunggah.
+- `wasm-opt` hanya boleh memakai fitur WebAssembly yang didukung luas. `--all-features` pernah menghasilkan berkas yang ditolak browser; perakit sekarang memeriksanya.
 - `wasm-opt` kadang memperbesar hasil terkompresi, jadi keduanya dibandingkan sebelum dipilih.
 - Berkas bernama sidik (`app-3f9a.wasm`) disimpan browser selamanya, `index.html` selalu diperiksa ulang.
 
@@ -279,7 +282,7 @@ Bot membuktikan game bisa ditamatkan, bukan bahwa game itu seru. Rasa seru hanya
     { "source": "/aset/(.*)", "headers": [
       { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" } ] },
     { "source": "/(.*)", "headers": [
-      { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" },
+      { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'" },
       { "key": "X-Content-Type-Options", "value": "nosniff" } ] }
   ]
 }

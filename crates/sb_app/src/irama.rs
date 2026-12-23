@@ -11,8 +11,10 @@ const LANCAR: f32 = 17.6;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Saran {
     Skala(f32),
-    /// Resolusi terendah pun masih terlalu berat.
+    /// Resolusi saja tidak cukup.
     TurunkanMutu,
+    /// Tidak ada yang menolong, jadi pembatasnya bukan GPU: kembalikan gambar seperti semula.
+    Pulihkan(f32),
 }
 
 pub struct Irama {
@@ -24,22 +26,20 @@ pub struct Irama {
     sabar: f32,
     /// Sejak kenaikan terakhir.
     sejak_naik: f32,
-    /// Rata-rata dan skala sebelum rentetan penurunan, serta banyaknya penurunan.
+    /// Rata-rata dan skala sebelum rentetan penurunan, serta banyaknya pengamatan lambat sejak itu.
     turun: Option<(f32, f32, u32)>,
-    berat: u32,
+    mutu_dicoba: bool,
+    /// Lama berhenti menyesuaikan sesudah terbukti percuma.
+    kunci: f32,
 }
 
 impl Default for Irama {
     fn default() -> Self {
-        Self { skala: 1.0, jumlah: 0.0, banyak: 0, abaikan: 1.5, longgar: 0.0, sabar: 8.0, sejak_naik: 999.0, turun: None, berat: 0 }
+        Self { skala: 1.0, jumlah: 0.0, banyak: 0, abaikan: 1.5, longgar: 0.0, sabar: 8.0, sejak_naik: 999.0, turun: None, mutu_dicoba: false, kunci: 60.0 }
     }
 }
 
 impl Irama {
-    pub fn mulai(skala: f32) -> Self {
-        Self { skala, ..Default::default() }
-    }
-
     /// Catat selang antarbingkai dalam milidetik.
     pub fn catat(&mut self, ms: f32) -> Option<Saran> {
         // jeda panjang berarti tab disembunyikan, bukan GPU yang lambat
@@ -56,7 +56,9 @@ impl Irama {
         }
         self.jumlah += ms;
         self.banyak += 1;
-        if self.jumlah < AMATI * 1000.0 {
+        // sesudah mencoba menaikkan, cepat ketahuan kalau ternyata terlalu berat
+        let amati = if self.sejak_naik < 1.0 { AMATI * 0.4 } else { AMATI };
+        if self.jumlah < amati * 1000.0 {
             return None;
         }
         let rata = self.jumlah / self.banyak as f32;
@@ -73,37 +75,39 @@ impl Irama {
 
     fn lambat(&mut self, rata: f32) -> Option<Saran> {
         self.longgar = 0.0;
-        if let Some((awal, skala, kali)) = self.turun
-            && kali >= 2
-            && rata > awal * 0.94
-        {
-            // tidak menolong: pembatasnya bukan GPU, misalnya mode hemat daya 30 bingkai per detik
-            self.turun = None;
-            let s = self.ubah(skala);
-            self.abaikan = 60.0;
-            return s;
-        }
         if self.sejak_naik < 4.0 {
-            self.sabar = (self.sabar * 2.0).min(120.0);
-        }
-        if self.skala <= TERENDAH + 0.01 {
-            self.berat += 1;
-            if self.berat >= 4 && rata > 22.0 {
-                self.berat = 0;
-                self.turun = None;
-                self.abaikan = 1.0;
-                return Some(Saran::TurunkanMutu);
-            }
-            return None;
+            self.sabar = (self.sabar * 4.0).min(180.0);
         }
         let (awal, skala, kali) = self.turun.unwrap_or((rata, self.skala, 0));
         self.turun = Some((awal, skala, kali + 1));
-        self.ubah(self.skala - LANGKAH * if rata > 28.0 { 2.0 } else { 1.0 })
+        // layar 60 Hz membulatkan 21 ms menjadi 33 ms, jadi satu penurunan tanpa hasil belum berarti percuma
+        let percuma = kali >= 2 && rata > awal * 0.94;
+        if self.skala > TERENDAH + 0.01 && !percuma {
+            return self.ubah(self.skala - LANGKAH * if rata > 28.0 { 2.0 } else { 1.0 });
+        }
+        if rata <= 22.0 {
+            return None;
+        }
+        if !self.mutu_dicoba {
+            self.mutu_dicoba = true;
+            self.turun = Some((awal, skala, 0));
+            self.abaikan = 1.0;
+            return Some(Saran::TurunkanMutu);
+        }
+        if percuma {
+            // misalnya mode hemat daya yang membatasi 30 bingkai per detik
+            self.turun = None;
+            self.mutu_dicoba = false;
+            self.ubah(skala);
+            self.abaikan = self.kunci;
+            self.kunci = (self.kunci * 10.0).min(36_000.0);
+            return Some(Saran::Pulihkan(self.skala));
+        }
+        None
     }
 
     fn lancar(&mut self, rata: f32) -> Option<Saran> {
         self.turun = None;
-        self.berat = 0;
         if rata > LANCAR || self.skala >= 0.99 {
             return None;
         }
@@ -152,8 +156,37 @@ mod uji {
     #[test]
     fn pembatas_tiga_puluh_bingkai_tidak_merusak_gambar() {
         let mut i = Irama::default();
-        jalankan(&mut i, 40.0, |_| 33.3);
+        let s = jalankan(&mut i, 600.0, |_| 33.3);
         assert_eq!(i.skala, 1.0);
+        assert!(matches!(s.last(), Some(Saran::Pulihkan(_))));
+        assert!(s.len() < 14, "gambar diubah {} kali padahal percuma", s.len());
+    }
+
+    /// Bagian waktu yang tersendat sesudah 15 detik penyesuaian. GPU-nya dibulatkan layar ke kelipatan 16,7 ms,
+    /// dan mutu rendah separuh lebih murah.
+    fn tersendat(penuh: f32) -> f32 {
+        let (mut i, mut mutu, mut t, mut lambat) = (Irama::default(), 1.0, 0.0, 0.0);
+        while t < 75.0 {
+            let ms = ((penuh * mutu * (0.2 + 0.8 * i.skala * i.skala) / 16.67).ceil() * 16.67).max(16.67);
+            t += ms / 1000.0;
+            match i.catat(ms) {
+                Some(Saran::TurunkanMutu) => mutu = 0.5,
+                Some(Saran::Pulihkan(_)) => mutu = 1.0,
+                _ => {}
+            }
+            if t > 15.0 && ms > 17.0 {
+                lambat += ms / 1000.0;
+            }
+        }
+        lambat / 60.0
+    }
+
+    #[test]
+    fn laptop_di_baterai_tetap_enam_puluh_bingkai() {
+        for penuh in [18.0, 21.0, 25.0, 30.0, 38.0, 45.0, 52.0] {
+            let s = tersendat(penuh);
+            assert!(s < 0.04, "biaya {penuh} ms tersendat {:.0}% waktu", s * 100.0);
+        }
     }
 
     #[test]

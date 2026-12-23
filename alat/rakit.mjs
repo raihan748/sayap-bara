@@ -3,8 +3,9 @@
 //   node alat/rakit.mjs --cepat   tanpa wasm-opt, untuk mencoba-coba
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { brotliCompressSync, constants } from 'node:zlib';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,6 +14,9 @@ const jalan = (cmd, args) => execFileSync(cmd, args, { cwd: akar, stdio: 'inheri
 const br = b => brotliCompressSync(b, { params: { [constants.BROTLI_PARAM_QUALITY]: cepat ? 5 : 11, [constants.BROTLI_PARAM_SIZE_HINT]: b.length } }).length;
 const kb = n => (n / 1024).toFixed(0).padStart(6) + ' KB';
 
+// pesan galat Rust memuat jalur folder komputer perakit; samarkan sebelum masuk ke berkas yang diunggah
+const rumah = process.env.CARGO_HOME || join(homedir(), '.cargo');
+process.env.CARGO_ENCODED_RUSTFLAGS = [[rumah, 'cargo'], [akar, 'sb'], [homedir(), '~']].reverse().map(([a, b]) => `--remap-path-prefix=${a}=${b}`).join('\x1f');
 jalan('cargo', ['build', '-p', 'sb_app', '--target', 'wasm32-unknown-unknown', '--profile', cepat ? 'cepat' : 'release']);
 const kerja = join(akar, 'target', 'rakit');
 rmSync(kerja, { recursive: true, force: true });
@@ -20,13 +24,19 @@ jalan('wasm-bindgen', [`target/wasm32-unknown-unknown/${cepat ? 'cepat' : 'relea
 
 let wasm = readFileSync(join(kerja, 'sb_bg.wasm'));
 if (!cepat) {
+  // hanya fitur yang sudah ada di semua browser ber-WebGL2; --all-features menghasilkan berkas yang ditolak browser
+  const FITUR = ['mutable-globals', 'sign-ext', 'nontrapping-float-to-int', 'bulk-memory', 'multivalue', 'reference-types'].map(f => '--enable-' + f);
   // wasm-opt kadang memperbesar hasil terkompresi. Pakai yang benar-benar lebih kecil diunduh.
   const keluar = join(kerja, 'opt.wasm');
-  jalan(process.execPath, [join(alat, 'node_modules/binaryen/bin/wasm-opt'), join(kerja, 'sb_bg.wasm'), '-O3', '--all-features', '-o', keluar]);
+  jalan(process.execPath, [join(alat, 'node_modules/binaryen/bin/wasm-opt'), join(kerja, 'sb_bg.wasm'), '-O3', ...FITUR, '-o', keluar]);
   const opt = readFileSync(keluar), a = br(wasm), b = br(opt);
   console.log(`wasm-opt: ${kb(a)} -> ${kb(b)} brotli, ${b < a ? 'dipakai' : 'tidak dipakai'}`);
   if (b < a) wasm = opt;
 }
+
+if (!WebAssembly.validate(wasm)) throw new Error('modul wasm tidak sah menurut mesin V8, tidak akan jalan di browser');
+
+for (const j of [homedir(), homedir().replaceAll('\\', '/')]) if (wasm.includes(j)) throw new Error('modul wasm masih memuat jalur folder pribadi');
 
 const dist = join(akar, 'dist'), aset = join(dist, 'aset');
 rmSync(dist, { recursive: true, force: true });
@@ -56,7 +66,9 @@ for (const [paket, berkas] of [
 const fCss = tulis('gaya', 'css', Buffer.from(css));
 html = html.replaceAll('aset/gaya.css', `aset/${fCss}`).replaceAll('aset/mulai.js', `aset/${fJs}`).replaceAll('aset/sb.wasm', `aset/${fWasm}`);
 writeFileSync(join(dist, 'index.html'), html);
-for (const n of ['manifest.webmanifest', 'ikon.svg', 'LISENSI-HURUF.txt']) if (existsSync(join(akar, 'web', n))) cpSync(join(akar, 'web', n), join(dist, n));
+// vercel.json ikut masuk dist/: yang diunggah hanya folder itu, bukan kode sumbernya
+for (const n of ['ikon.svg', 'vercel.json']) cpSync(join(akar, 'web', n), join(dist, n));
+writeFileSync(join(dist, 'LISENSI-HURUF.txt'), ['barlow-semi-condensed', 'grenze-gotisch'].map(p => readFileSync(join(alat, 'node_modules/@fontsource', p, 'LICENSE'), 'utf8')).join('\n\n----------------\n\n'));
 
 let mentah = 0, kecil = 0;
 for (const f of [join(dist, 'index.html'), ...readdirSync(aset).map(f => join(aset, f))]) {

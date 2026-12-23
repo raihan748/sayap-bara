@@ -224,7 +224,7 @@ Dunia bergaya lukisan hangat dengan bayangan panjang. Tenaga naga digambar sebag
 | Pohon | Gumpalan polos | Model Blender: daun berlapis dengan cahaya tembus, 3 tingkat rincian, lalu gambar tiruan untuk yang jauh | Lebih murah |
 | Rumah | Satu bentuk diulang berbaris | Model Blender dari rangkaian modul: joglo, gadang, honai, tongkonan, rumah apung. Jendela menyala saat malam | Sama |
 | Laut | Baik | Ditambah kedalaman, buih mengikuti pantai, dan jejak saat naga meluncur rendah | Sama |
-| Naga | Sudah bagus | Model Blender dengan otot dan sisik yang dipanggang dari versi rinci, sayap tembus cahaya, sisik berkilau, motif batik berdenyut mengikuti meter, 6 bentuk tubuh | Sedikit naik |
+| Naga | Sudah bagus | Model Blender dengan relief sisik dan bayangan celah yang dilukis skrip, sayap tembus cahaya, sisik berkilau, motif batik berdenyut mengikuti meter, 6 bentuk tubuh | Sedikit naik |
 | Awan | Papan bertumpuk | Papan dengan pencahayaan 6 arah, digambar setengah resolusi | Lebih murah |
 | Cahaya meluber | HDR 5 tingkat | Topeng cahaya di kanal alfa, 3–4 tingkat mulai dari seperempat resolusi | Jauh lebih murah |
 | Antarmuka | Rapi, umum | Bingkai motif sesuai naga aktif, ikon digambar sendiri, dua huruf referensi dihosting sendiri | Tidak ada |
@@ -233,8 +233,8 @@ Dunia bergaya lukisan hangat dengan bayangan panjang. Tenaga naga digambar sebag
 
 Naga, pohon, rumah, musuh, bos, dan penunggang dibuat di Blender 4.2. Medan, langit, laut, awan, dan cahaya jurus tetap dibuat kode, karena lebih ringan dan bisa berubah sepanjang hari.
 
-- Tiap model lahir dari skrip Python di `alat/blender/`, lalu disimpan juga sebagai berkas `.blend`. Anda bisa membuka dan menyuntingnya dengan tangan, dan hasil suntingan itu yang diekspor.
-- Versi rinci dibuat dulu, lalu lekuk otot, sisik, dan bayangan celahnya dipanggang ke versi ringan.
+- Tiap model lahir dari skrip Python di `alat/blender/`, lalu disimpan juga sebagai berkas `.blend`. Anda bisa membukanya di Blender, dan suntingan tangan tidak akan tertimpa. Mengekspor suntingan tangan ke dalam game menyusul di Fase 1.
+- Skrip membangun bentuk ringan, melukis sisik, lempeng perut, dan motif batik di atasnya, lalu menghitung bayangan celah dengan tembakan sinar.
 - Enam bentuk tubuh naga masing-masing satu model dasar. Tanduk, ekor, motif, warna, dan tahap evolusi dipasang di atasnya, sehingga 24 naga tidak berarti 24 unduhan.
 
 **Aturan komposisi:** dari titik mana pun di udara harus terlihat minimal satu penanda besar yang mengundang (gunung, candi, pulau melayang, badai).

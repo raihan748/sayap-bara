@@ -1,4 +1,4 @@
-uniform sampler2D uNormal, uBahan;
+uniform sampler2D uNormal, uBahan; uniform highp sampler2D uTinggi;
 uniform sampler2DArray uRinci;
 in vec3 vW; out vec4 oC;
 void main(){
@@ -41,10 +41,17 @@ void main(){
   tanah*=1.0-0.45*smoothstep(1.1,0.1,vW.y);
   vec3 hutan=mix(vec3(0.022,0.054,0.013),vec3(0.062,0.092,0.022),m2.r);
   // tiap undakan sawah punya umur padi sendiri: tergenang, muda, atau siap panen
-  float datar=smoothstep(0.955,0.992,n.y), undak=floor(vW.y/4.0+0.25);
+  float tg=vW.y;
+  if(b.a>0.05){ // tinggi asli per piksel, supaya undakan tetap tajam di kejauhan
+    vec2 p=uv*vec2(textureSize(uTinggi,0))-0.5, f=fract(p); ivec2 i=ivec2(floor(p));
+    #define H(a,c) texelFetch(uTinggi,i+ivec2(a,c),0).r
+    tg=mix(mix(H(0,0),H(1,0),f.x),mix(H(0,1),H(1,1),f.x),f.y);
+  }
+  float sela=abs(fract(tg/4.0+0.5)-0.5), datar=1.0-smoothstep(0.07,0.17,sela), undak=floor(tg/4.0+0.5);
   float umur=fract(sin(undak*12.989+floor(m.g*3.0)*4.7)*43758.5);
   vec3 padi=umur<0.80 ? mix(vec3(0.030,0.105,0.014),vec3(0.088,0.175,0.022),umur*1.25) : vec3(0.235,0.170,0.036);
-  padi=mix(vec3(0.030,0.048,0.014),padi,datar);
+  // pematang terang di bibir undakan, dinding rumput di bawahnya
+  padi=mix(mix(vec3(0.044,0.078,0.018),vec3(0.185,0.165,0.062),1.0-smoothstep(0.17,0.30,sela)),padi,datar);
   float genang=b.a*datar*step(umur,0.30)*smoothstep(0.75,0.95,b.a);
 
   vec3 al=rumput*rg.r*1.55*qg+batu*rb.r*1.45*q.x+tanah*rt.r*1.25*q.y+hutan*rh.r*1.7*q.z+padi*rs.r*1.55*q.w;

@@ -223,12 +223,10 @@ impl Permainan {
     }
 
     fn atur_irama(&mut self, selang: f32) {
-        if let Some(Saran::TurunkanMutu) = self.irama.catat(selang)
-            && !self.mutu_tetap
-            && self.pelukis.mutu != Mutu::Rendah
-        {
-            self.pelukis.mutu = Mutu::Rendah;
-            self.irama = Irama::mulai(0.8);
+        match self.irama.catat(selang) {
+            Some(Saran::TurunkanMutu) if !self.mutu_tetap => self.pelukis.mutu = Mutu::Rendah,
+            Some(Saran::Pulihkan(_)) if !self.mutu_tetap => self.pelukis.mutu = Mutu::Sedang,
+            _ => {}
         }
     }
 
