@@ -166,6 +166,7 @@ dependencies = [
  "glam",
  "glow",
  "sb_dunia",
+ "sb_isi",
  "sb_kontrak",
 ]
 

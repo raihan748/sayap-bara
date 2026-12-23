@@ -9,4 +9,5 @@ bytemuck.workspace = true
 glam.workspace = true
 glow.workspace = true
 sb_dunia.workspace = true
+sb_isi.workspace = true
 sb_kontrak.workspace = true
