@@ -10,13 +10,15 @@ use crate::naga::Naga;
 use crate::pasca::{Akhir, Pasca};
 use crate::pohon::Hutan;
 use crate::rumah::Desa;
+use crate::sosok::SosokGpu;
 use crate::suasana::Suasana;
 use crate::tekstur;
 use bytemuck::Zeroable;
+use crate::vfx::Vfx;
 use glam::{Mat4, Vec3, Vec4};
 use glow::HasContext;
 use sb_dunia::Pulau;
-use sb_kontrak::KeadaanNaga;
+use sb_kontrak::{Gambar, NagaTampil};
 use sb_kontrak::hitung::{halus, redam};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -48,7 +50,13 @@ pub struct Adegan<'a> {
     pub laju: f32,
     /// Seberapa rendah naga menyapu air, 0..1.
     pub sapu: f32,
-    pub naga: Option<&'a KeadaanNaga>,
+    pub naga: Option<&'a NagaTampil>,
+    /// Bos berwujud naga, bayangan kembar, naga raksasa cahaya. Paling banyak 4 yang digambar.
+    pub naga_lain: &'a [NagaTampil],
+    /// Efek, makhluk, dan benda pada bingkai ini.
+    pub gambar: &'a [Gambar],
+    /// Nomor pulau 0..7, menentukan warna alam.
+    pub pulau: u8,
     pub pelita: Pelita,
     /// Pita batik di ujung sayap: kuat 0..1 dan umurnya dalam detik.
     pub pita: [f32; 2],
@@ -62,7 +70,7 @@ pub struct Pelukis {
     gl: Gl,
     pub mutu: Mutu,
     pub hitung: Hitung,
-    /// Bagian yang dilewati, untuk mengukur biaya masing-masing: 1 medan, 2 laut, 4 langit, 8 awan, 16 MSAA, 32 bloom, 64 pohon, 128 rumah, 256 naga, 512 cahaya melayang.
+    /// Bagian yang dilewati, untuk mengukur biaya masing-masing: 1 medan, 2 laut, 4 langit, 8 awan, 16 MSAA, 32 bloom, 64 pohon, 128 rumah, 256 naga, 512 cahaya melayang, 1024 efek dan makhluk.
     pub lewati: u32,
     layar: (i32, i32),
     skala: f32,
@@ -77,6 +85,8 @@ pub struct Pelukis {
     hutan: Hutan,
     desa: Desa,
     naga: Naga,
+    sosok: SosokGpu,
+    vfx: Vfx,
     pasca: Pasca,
     laju: f32,
 }
@@ -105,6 +115,8 @@ impl Pelukis {
             hutan: Hutan::baru(&gl)?,
             desa: Desa::baru(&gl)?,
             naga: Naga::baru(&gl)?,
+            sosok: SosokGpu::baru(&gl)?,
+            vfx: Vfx::baru(&gl)?,
             pasca: Pasca::baru(&gl)?,
             gl,
             mutu,
@@ -131,8 +143,8 @@ impl Pelukis {
         match nama {
             "pohon" => self.hutan.pasang(&self.gl, &m),
             "rumah" => self.desa.pasang(&self.gl, &m),
-            "bara" => self.naga.pasang(&self.gl, &m),
-            _ => Err(format!("model {nama} tidak dikenal")),
+            "benda" | "musuh" => self.sosok.pasang(&self.gl, nama, &m),
+            _ => self.naga.pasang(&self.gl, nama, &m),
         }
     }
 
@@ -140,9 +152,11 @@ impl Pelukis {
     pub fn pasang_gambar(&mut self, nama: &str, unggah: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
         match nama {
             "daun" => self.hutan.pasang_daun(&self.gl, unggah),
-            "bara_warna" => self.naga.pasang_warna(&self.gl, unggah),
-            "bara_tinggi" => self.naga.pasang_tinggi(&self.gl, unggah),
-            _ => Err(format!("gambar {nama} tidak dikenal")),
+            _ => match nama.rsplit_once('_') {
+                Some((n, "warna")) => self.naga.pasang_warna(&self.gl, n, unggah),
+                Some((n, "tinggi")) => self.naga.pasang_tinggi(&self.gl, n, unggah),
+                _ => Err(format!("gambar {nama} tidak dikenal")),
+            },
         }
     }
 
@@ -170,7 +184,7 @@ impl Pelukis {
         let gl = self.gl.clone();
         let gl = &gl;
         self.hitung.nol();
-        let s = Suasana::pada(a.jam);
+        let s = Suasana::pada(a.jam, a.pulau);
         let proyeksi = glam::camera::rh::proj::opengl::perspective(a.fov, self.aspek(), 0.6, 14_000.0);
         let vp = proyeksi * a.lihat;
         let mut putar = a.lihat;
@@ -180,7 +194,7 @@ impl Pelukis {
         let b = Bingkai {
             vp: vp.to_cols_array(),
             balik: (proyeksi * putar).inverse().to_cols_array(),
-            bayang: a.naga.map_or(Mat4::from_scale(Vec3::ZERO), |n| Naga::cahaya(n.pos, s.arah)).to_cols_array(),
+            bayang: a.naga.map_or(Mat4::from_scale(Vec3::ZERO), |n| Naga::cahaya(n.keadaan.pos, s.arah)).to_cols_array(),
             kam: a.kam.extend(a.waktu).to_array(),
             cahaya: s.arah.extend(s.porsi).to_array(),
             warna: s.cahaya.extend(s.malam).to_array(),
@@ -189,7 +203,7 @@ impl Pelukis {
             pijar: s.pijar.extend(s.lembah * a.kabut).to_array(),
             amb_atas: s.amb_atas.extend(a.waktu * 5.0).to_array(),
             amb_bawah: s.amb_bawah.extend(self.laju).to_array(),
-            matahari: s.matahari.extend(0.0).to_array(),
+            matahari: s.matahari.extend(a.pulau as f32).to_array(),
             bulan: s.bulan.extend(0.0).to_array(),
             layar: [w as f32, h as f32, 1.0 / w.max(1) as f32, 1.0 / h.max(1) as f32],
             ..Bingkai::zeroed()
@@ -208,8 +222,8 @@ impl Pelukis {
             self.hutan.panggang(gl, self.ubo);
             unsafe { gl.buffer_sub_data_u8_slice(glow::UNIFORM_BUFFER, 0, bytemuck::bytes_of(&b)) };
         }
-        if let Some(n) = a.naga {
-            self.naga.gerakkan(n, a.dt);
+        self.naga.gerakkan(a);
+        if a.naga.is_some() {
             if let Some(u) = self.naga.ujung_sayap() {
                 self.cahaya.catat(u, a.waktu, a.pita[1]);
             }
@@ -218,8 +232,11 @@ impl Pelukis {
         self.naga.bayangkan(gl, a.naga.is_some() && ada(256), &self.hitung);
         pasang(gl, DERAU + 1, self.naga.bayang.tek);
         self.pasca.buka(gl);
-        if a.naga.is_some() && ada(256) {
+        if ada(256) {
             self.naga.gambar(gl, a, self.mutu, &self.hitung);
+        }
+        if ada(1024) {
+            self.sosok.gambar(gl, a, self.mutu, &self.hitung);
         }
         let contoh = self.mutu != Mutu::Rendah && ada(16);
         if ada(128) {
@@ -235,7 +252,7 @@ impl Pelukis {
         if ada(64) {
             self.hutan.gambar_jauh(gl, contoh, &self.hitung);
         }
-        let jejak = a.naga.map_or([0.0; 4], |n| [n.pos.x, n.pos.z, 0.0, a.sapu]);
+        let jejak = a.naga.map_or([0.0; 4], |n| [n.keadaan.pos.x, n.keadaan.pos.z, 0.0, a.sapu]);
         if ada(2) {
             self.laut.gambar(gl, jejak, &self.hitung);
         }
@@ -262,6 +279,11 @@ impl Pelukis {
                 self.cahaya.gambar_pita(gl, a.kam, a.waktu, a.pita[1], a.pita[0], &self.hitung);
             }
         }
+        unsafe { gl.blend_func(glow::ONE, glow::ONE_MINUS_SRC_ALPHA) };
+        self.naga.gambar_hantu(gl, a, &self.hitung);
+        if ada(1024) {
+            self.vfx.gambar(gl, a, self.mutu, &self.hitung);
+        }
         unsafe {
             gl.enable(glow::CULL_FACE);
             gl.depth_mask(true);
@@ -287,17 +309,17 @@ mod uji {
     #[test]
     fn suasana_sinambung_sepanjang_hari() {
         let vek = |s: &Suasana| [s.atas, s.cakrawala, s.pijar, s.cahaya, s.amb_atas, s.amb_bawah];
-        let (a, b) = (Suasana::pada(0.0), Suasana::pada(1.0 - 1e-6));
+        let (a, b) = (Suasana::pada(0.0, 0), Suasana::pada(1.0 - 1e-6, 0));
         assert!(vek(&a).iter().zip(vek(&b)).all(|(x, y)| x.distance(y) < 0.01));
-        let mut lalu = Suasana::pada(0.0);
+        let mut lalu = Suasana::pada(0.0, 0);
         for i in 1..=4000 {
-            let s = Suasana::pada(i as f32 / 4000.0);
+            let s = Suasana::pada(i as f32 / 4000.0, 0);
             for (x, y) in vek(&lalu).iter().zip(vek(&s)) {
                 assert!(x.distance(y) < 0.05 && y.is_finite(), "loncat di {i}");
             }
             assert!((s.arah.length() - 1.0).abs() < 1e-4 && s.arah.y > 0.0);
             lalu = s;
         }
-        assert!(Suasana::pada(f32::NAN).atas.is_finite());
+        assert!(Suasana::pada(f32::NAN, 0).atas.is_finite());
     }
 }

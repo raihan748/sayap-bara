@@ -11,10 +11,15 @@ publish = false
 glam = { version = "0.34", default-features = false, features = ["std", "bytemuck"] }
 glow = "0.18"
 bytemuck = { version = "1.25", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 sb_kontrak = { path = "crates/sb_kontrak" }
 sb_sim = { path = "crates/sb_sim" }
 sb_dunia = { path = "crates/sb_dunia" }
 sb_gambar = { path = "crates/sb_gambar" }
+sb_isi = { path = "crates/sb_isi" }
+sb_suara = { path = "crates/sb_suara" }
+sb_ui = { path = "crates/sb_ui" }
 
 [profile.dev]
 opt-level = 1

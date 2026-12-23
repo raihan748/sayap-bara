@@ -6,7 +6,6 @@ use crate::model::{Barang, MAKS_TULANG, Model};
 use crate::pelukis::{Adegan, Mutu};
 use glam::{Mat4, Vec3};
 use glow::HasContext;
-use sb_kontrak::KeadaanNaga;
 
 const BAYANG: i32 = 512;
 /// Setengah lebar daerah yang tercakup peta bayangan.
@@ -47,20 +46,21 @@ impl Naga {
         })
     }
 
-    pub fn pasang(&mut self, gl: &Gl, m: &Model) -> Result<(), String> {
+    /// `nama` berkas model: bara, wyvern, ular, amfiter, kolosal, pari.
+    pub fn pasang(&mut self, gl: &Gl, _nama: &str, m: &Model) -> Result<(), String> {
         let b = |nama: &str| Barang::baru(gl, m.cari(nama)?);
         self.badan = Some([b("bara_0")?, b("penunggang_0")?, b("bara_1")?, b("penunggang_1")?]);
         self.gerak = Some(Gerak::baru(&m.tulang)?);
         Ok(())
     }
 
-    pub fn pasang_warna(&mut self, gl: &Gl, unggah: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    pub fn pasang_warna(&mut self, gl: &Gl, _nama: &str, unggah: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
         self.warna = Some(kosong(gl, unggah, true)?);
         Ok(())
     }
 
     /// Dari gambar tinggi, buat peta arah permukaan sekali saja di GPU.
-    pub fn pasang_tinggi(&mut self, gl: &Gl, unggah: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    pub fn pasang_tinggi(&mut self, gl: &Gl, _nama: &str, unggah: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
         let asal = kosong(gl, unggah, false)?;
         let s = Sasaran::baru(gl, 1024, 1024, Saring::Bertingkat)?;
         let prog = Program::baru(gl, "arah kulit", SEGITIGA, include_str!("glsl/arah.frag"))?;
@@ -94,9 +94,10 @@ impl Naga {
         self.gerak.as_ref().map(Gerak::ujung_sayap)
     }
 
-    pub fn gerakkan(&mut self, n: &KeadaanNaga, dt: f32) {
-        if let Some(g) = &mut self.gerak {
-            g.langkah(dt, &n.pose);
+    pub fn gerakkan(&mut self, a: &Adegan) {
+        if let (Some(g), Some(n)) = (&mut self.gerak, a.naga) {
+            let n = &n.keadaan;
+            g.langkah(a.dt, &n.pose);
             g.matriks(Mat4::from_rotation_translation(n.putaran, n.pos), &mut self.tulang);
         }
     }
@@ -125,8 +126,12 @@ impl Naga {
         }
     }
 
+    /// Naga bertubuh cahaya, digambar sesudah semua benda padat.
+    pub fn gambar_hantu(&self, _gl: &Gl, _a: &Adegan, _hitung: &Hitung) {}
+
     pub fn gambar(&self, gl: &Gl, a: &Adegan, mutu: Mutu, hitung: &Hitung) {
         let (Some(b), Some(g), Some(warna), Some(arah), Some(n)) = (&self.badan, &self.gerak, self.warna, &self.arah, a.naga) else { return };
+        let n = &n.keadaan;
         self.prog.pakai(gl);
         self.prog.f4s(gl, "uTulang", &self.tulang);
         self.prog.f1(gl, "uKembung", g.kembung);

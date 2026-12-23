@@ -15,8 +15,10 @@ mod pasca;
 mod pelukis;
 mod pohon;
 mod rumah;
+mod sosok;
 mod suasana;
 mod tekstur;
+mod vfx;
 
 pub use cahaya::Pelita;
 pub use gl::{Gl, Hitung};

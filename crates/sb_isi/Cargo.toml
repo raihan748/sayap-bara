@@ -1,0 +1,9 @@
+[package]
+name = "sb_isi"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true
+sb_kontrak.workspace = true

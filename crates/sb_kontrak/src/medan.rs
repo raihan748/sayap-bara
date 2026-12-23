@@ -54,6 +54,21 @@ pub trait Medan {
         &[]
     }
 
+    /// Semua tempat penting di pulau ini.
+    fn titik(&self) -> &[crate::isi::Titik] {
+        &[]
+    }
+
+    /// Gerbang balapan ke-`nomor` berurutan, di udara.
+    fn gerbang(&self, nomor: u8) -> &[glam::Vec3] {
+        let _ = nomor;
+        &[]
+    }
+
+    fn cari(&self, jenis: crate::isi::JenisTitik, nomor: u8) -> Option<crate::isi::Titik> {
+        self.titik().iter().find(|t| t.jenis == jenis && t.nomor == nomor).copied()
+    }
+
     fn batas(&self) -> Batas {
         Batas { x: 0.0, z: 0.0, jari: 3250.0 }
     }

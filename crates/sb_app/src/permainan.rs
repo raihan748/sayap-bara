@@ -10,7 +10,7 @@ use sb_dunia::{Kemajuan, Pembangun, Pulau};
 use sb_gambar::{Adegan, Gl, Mutu, Pelita, Pelukis};
 use sb_kontrak::hitung::{campur, halus, redam};
 use sb_kontrak::matahari::arah_matahari;
-use sb_kontrak::{AlasanDarat, KeadaanNaga, Kejadian, Masukan, SifatNaga};
+use sb_kontrak::{AlasanDarat, KeadaanNaga, Kejadian, Masukan, NagaTampil, SifatNaga};
 use sb_sim::{Kamera, Keadaan, Penerbang};
 use std::rc::Rc;
 use wasm_bindgen::{JsCast, JsValue};
@@ -61,6 +61,10 @@ pub struct Permainan {
     waktu: f32,
     lalu: f64,
     diam: bool,
+}
+
+fn tampil(keadaan: KeadaanNaga) -> NagaTampil {
+    NagaTampil { id: 0, keadaan, skala: 1.0, tahap: 0, corak: 0, hantu: 0.0, gelap: 0.0 }
 }
 
 fn detik() -> f64 {
@@ -354,7 +358,7 @@ impl Permainan {
                 let p = &self.pembuka;
                 let b = p.bidikan();
                 let (kam, lihat, fov) = self.kamera.sambung(b.kam, b.tatap, b.fov, 0.0);
-                self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam, fov, laju: 0.0, sapu: 0.0, naga: Some(&p.naga()), pelita: p.pelita(), pita: p.pita(), kabut: Pembuka::KABUT, tirai: p.tirai() });
+                self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam, fov, laju: 0.0, sapu: 0.0, naga: Some(&tampil(p.naga())), naga_lain: &[], gambar: &[], pulau: 0, pelita: p.pelita(), pita: p.pita(), kabut: Pembuka::KABUT, tirai: p.tirai() });
                 return Ok(());
             }
             let n = &self.naga;
@@ -376,7 +380,7 @@ impl Permainan {
                 pelita = Pelita { pusat: Vec3::new(n.pos.x, a.pelita.pusat.y, n.pos.z), kuat: sisa, raka, ..a.pelita };
                 pita = [pita[0].max(0.75 * halus(6.0, 0.0, a.lama)), 1.6 + halus(3.0, 0.0, a.lama)];
             }
-            self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam, fov, laju: n.laju, sapu: n.sapu, naga: Some(&naga), pelita, pita, kabut, tirai: [0.0; 4] });
+            self.pelukis.gambar(&Adegan { waktu: self.waktu, dt, jam: self.jam, lihat, kam, fov, laju: n.laju, sapu: n.sapu, naga: Some(&tampil(naga)), naga_lain: &[], gambar: &[], pulau: 0, pelita, pita, kabut, tirai: [0.0; 4] });
         }
         Ok(())
     }

@@ -26,6 +26,7 @@ enum Tahap {
 
 pub struct Pembangun {
     a: Arunika,
+    nomor: u8,
     tahap: Tahap,
     tinggi: Vec<f32>,
     /// Ciri alam dari hitungan tinggi: sawah, karst, gunung, sungai. Disimpan supaya tidak dihitung dua kali.
@@ -49,6 +50,7 @@ pub struct Pembangun {
 impl Pembangun {
     pub fn baru(benih: u32) -> Self {
         Self {
+            nomor: 0,
             a: Arunika::baru(benih),
             tahap: Tahap::Tinggi(0),
             tinggi: vec![0.0; (N + 1) * (N + 1)],
@@ -66,6 +68,11 @@ impl Pembangun {
             rumah: vec![],
             halangan: vec![],
         }
+    }
+
+    /// Pulau bernomor 0..7.
+    pub fn untuk(nomor: u8) -> Self {
+        Self { nomor, ..Self::baru(7341) }
     }
 
     pub fn langkah(&mut self) -> Kemajuan {
@@ -124,6 +131,9 @@ impl Pembangun {
             pohon: self.pohon,
             rumah: self.rumah,
             halangan: self.halangan,
+            nomor: self.nomor,
+            titik: vec![],
+            gerbang: vec![],
         }
     }
 

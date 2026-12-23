@@ -4,6 +4,7 @@ mod desa;
 mod panggang;
 mod sebar;
 
+use sb_kontrak::isi::Titik;
 use sb_kontrak::{Batas, Halangan, Lantai, Medan};
 
 pub use arunika::Arunika;
@@ -102,6 +103,11 @@ pub struct Pulau {
     pub pohon: Vec<Pohon>,
     pub rumah: Vec<Rumah>,
     pub halangan: Vec<Halangan>,
+    /// 0..7
+    pub nomor: u8,
+    pub titik: Vec<Titik>,
+    /// Gerbang tiap balapan.
+    pub gerbang: Vec<Vec<glam::Vec3>>,
 }
 
 /// Tinggi tanah di titik mana pun; di luar peta mengikuti tepinya.
@@ -128,6 +134,14 @@ impl Medan for Pulau {
 
     fn halangan(&self) -> &[Halangan] {
         &self.halangan
+    }
+
+    fn titik(&self) -> &[Titik] {
+        &self.titik
+    }
+
+    fn gerbang(&self, nomor: u8) -> &[glam::Vec3] {
+        self.gerbang.get(nomor as usize).map_or(&[], Vec::as_slice)
     }
 
     fn batas(&self) -> Batas {

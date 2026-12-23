@@ -48,7 +48,7 @@ pub fn linear(h: u32) -> Vec3 {
 
 impl Suasana {
     /// `jam` 0..1, nilai di luar itu dibungkus.
-    pub fn pada(jam: f32) -> Self {
+    pub fn pada(jam: f32, _pulau: u8) -> Self {
         let jam = if jam.is_finite() { jam.rem_euclid(1.0) } else { 0.4 };
         let i = KUNCI.iter().rposition(|k| k.0 <= jam).unwrap_or(0).min(KUNCI.len() - 2);
         let (a, b) = (&KUNCI[i], &KUNCI[i + 1]);
