@@ -1,7 +1,9 @@
 //! Membangun pulau sedikit demi sedikit supaya layar muat tetap hidup.
 use crate::arunika::Arunika;
+use crate::bentuk::Bentuk;
 use crate::sebar::lebat;
-use crate::{N, PARUH, Pohon, Pulau, Rumah, SEL, desa, sebar};
+use crate::{N, PARUH, Pohon, Pulau, Rumah, SEL, desa, sebar, tempat};
+use sb_kontrak::Derau;
 use sb_kontrak::hitung::{halus, jepit};
 use sb_kontrak::matahari::arah_matahari;
 
@@ -25,7 +27,7 @@ enum Tahap {
 }
 
 pub struct Pembangun {
-    a: Arunika,
+    a: Bentuk,
     nomor: u8,
     tahap: Tahap,
     tinggi: Vec<f32>,
@@ -45,13 +47,19 @@ pub struct Pembangun {
     pohon: Vec<Pohon>,
     rumah: Vec<Rumah>,
     halangan: Vec<sb_kontrak::Halangan>,
+    titik: Vec<sb_kontrak::isi::Titik>,
+    gerbang: Vec<Vec<glam::Vec3>>,
 }
 
 impl Pembangun {
     pub fn baru(benih: u32) -> Self {
+        Self::dengan(0, benih)
+    }
+
+    fn dengan(nomor: u8, benih: u32) -> Self {
         Self {
-            nomor: 0,
-            a: Arunika::baru(benih),
+            nomor,
+            a: Bentuk::baru(nomor, benih),
             tahap: Tahap::Tinggi(0),
             tinggi: vec![0.0; (N + 1) * (N + 1)],
             ciri: vec![[0; 4]; (N + 1) * (N + 1)],
@@ -67,12 +75,14 @@ impl Pembangun {
             pohon: vec![],
             rumah: vec![],
             halangan: vec![],
+            titik: vec![],
+            gerbang: vec![],
         }
     }
 
     /// Pulau bernomor 0..7.
     pub fn untuk(nomor: u8) -> Self {
-        Self { nomor, ..Self::baru(7341) }
+        Self::dengan(nomor.min(6), 7341)
     }
 
     pub fn langkah(&mut self) -> Kemajuan {
@@ -103,8 +113,24 @@ impl Pembangun {
                 Kemajuan::Jalan(0.42 + 0.33 * j1 as f32 / N as f32)
             }
             Tahap::Benda => {
-                (self.rumah, self.halangan) = desa::susun(&self.a, &self.tinggi);
-                self.pohon = sebar::tanam(&self.a, &self.tinggi, &self.bahan, &self.ciri, &self.rumah);
+                (self.rumah, self.halangan) = match &self.a {
+                    Bentuk::Arunika(a) => desa::susun(a, &self.tinggi),
+                    Bentuk::Lain(_) => desa::lingkar(self.a.desa(), self.nomor, &self.tinggi),
+                };
+                self.pohon = match &self.a {
+                    Bentuk::Arunika(a) => sebar::tanam(a, &self.tinggi, &self.bahan, &self.ciri, &self.rumah),
+                    Bentuk::Lain(a) => sebar::tanam_lain(&a.derau, a.nomor, &self.tinggi, &self.bahan, self.a.desa()),
+                };
+                self.gerbang = tempat::gerbang(&self.tinggi, self.nomor, self.a.desa());
+                self.titik = tempat::susun(&self.a, &self.tinggi, &self.rumah, &self.pohon, &self.gerbang, |x, z| {
+                    let petak = |v: f32| ((v + PARUH) / SEL).clamp(0.0, (N - 1) as f32) as usize;
+                    self.nomor == 4 && self.bahan.get((petak(z) * N + petak(x)) * 4 + 3).is_some_and(|&v| v > 127)
+                });
+                if self.nomor != 0 {
+                    // tempat misi dibersihkan dari pohon; Arunika dibiarkan seperti semula
+                    let titik = &self.titik;
+                    self.pohon.retain(|p| titik.iter().all(|t| t.jenis == sb_kontrak::isi::JenisTitik::Desa || (t.pos.x - p.x).hypot(t.pos.z - p.z) > t.jari.min(130.0) + 4.0));
+                }
                 self.siapkan_penghalang();
                 self.lalu = vec![1.0; N * N];
                 self.saat = vec![0.0; N * N];
@@ -123,6 +149,7 @@ impl Pembangun {
     /// Hanya sah sesudah `langkah` menjawab `Selesai`.
     pub fn jadi(mut self) -> Pulau {
         while self.langkah() != Kemajuan::Selesai {}
+        let arus = tempat::arus(&self.tinggi, self.nomor);
         Pulau {
             tinggi: self.tinggi,
             normal: self.normal,
@@ -132,15 +159,16 @@ impl Pembangun {
             rumah: self.rumah,
             halangan: self.halangan,
             nomor: self.nomor,
-            titik: vec![],
-            gerbang: vec![],
+            titik: self.titik,
+            gerbang: self.gerbang,
+            arus,
         }
     }
 
     fn baris_bahan(&mut self, j: usize) {
         let w = N + 1;
         let at = |i: usize, j: usize| self.tinggi[j * w + i];
-        let d = &self.a.derau;
+        let d = self.a.derau();
         for i in 0..N {
             let (h00, h10, h01, h11) = (at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
             let h = (h00 + h10 + h01 + h11) * 0.25;
@@ -168,18 +196,13 @@ impl Pembangun {
             let [sawah, karst, gunung, sungai] = self.ciri[j * w + i].map(|v| v as f32 / 255.0);
             let n = d.d2(x / 19.0 + 4.0, z / 19.0);
             let miring = 1.0 - l;
-            let mut batu = halus(0.17, 0.33, miring + n * 0.05);
-            batu = batu.max(gunung * halus(230.0, 400.0, h + n * 40.0) * 0.8).max(karst * halus(0.05, 0.22, miring + n * 0.03));
-            let mut tanah = halus(4.4, 1.9, h + n * 1.3);
-            let jalan = self.a.jarak_jalan(x, z);
-            tanah = tanah.max(halus(4.6, 2.0, jalan + n * 1.5) * (1.0 - sungai) * 0.95);
-            tanah = tanah.max(halus(40.0, 28.0, Arunika::jarak_desa(x, z) + n * 4.0) * 0.85);
-            let sawah = halus(0.35, 0.65, sawah) * (1.0 - tanah);
-            let hutan = if h < 5.0 { 0.0 } else { lebat(&self.a, x, z) * (1.0 - sawah) * halus(5.0, 9.0, h) * halus(150.0, 190.0, Arunika::jarak_desa(x, z)) };
-            self.bahan[q] = u8n(batu * (1.0 - sawah * 0.85));
-            self.bahan[q + 1] = u8n(tanah);
-            self.bahan[q + 2] = u8n(hutan);
-            self.bahan[q + 3] = u8n(sawah);
+            let w4 = match &self.a {
+                Bentuk::Arunika(a) => bahan_arunika(a, x, z, h, miring, n, [sawah, karst, gunung, sungai]),
+                Bentuk::Lain(a) => bahan_lain(a.nomor, d, (x, z, h), miring, n, [sawah, karst, gunung, sungai], self.a.desa()),
+            };
+            for (k, v) in w4.into_iter().enumerate() {
+                self.bahan[q + k] = u8n(v);
+            }
         }
     }
 
@@ -273,6 +296,63 @@ impl Pembangun {
             }
         }
     }
+}
+
+/// Batu, tanah, hutan, sawah di Arunika.
+fn bahan_arunika(a: &Arunika, x: f32, z: f32, h: f32, miring: f32, n: f32, [sawah, karst, gunung, sungai]: [f32; 4]) -> [f32; 4] {
+    let mut batu = halus(0.17, 0.33, miring + n * 0.05);
+    batu = batu.max(gunung * halus(230.0, 400.0, h + n * 40.0) * 0.8).max(karst * halus(0.05, 0.22, miring + n * 0.03));
+    let mut tanah = halus(4.4, 1.9, h + n * 1.3);
+    let jalan = a.jarak_jalan(x, z);
+    tanah = tanah.max(halus(4.6, 2.0, jalan + n * 1.5) * (1.0 - sungai) * 0.95);
+    tanah = tanah.max(halus(40.0, 28.0, Arunika::jarak_desa(x, z) + n * 4.0) * 0.85);
+    let sawah = halus(0.35, 0.65, sawah) * (1.0 - tanah);
+    let hutan = if h < 5.0 { 0.0 } else { lebat(a, x, z) * (1.0 - sawah) * halus(5.0, 9.0, h) * halus(150.0, 190.0, Arunika::jarak_desa(x, z)) };
+    [batu * (1.0 - sawah * 0.85), tanah, hutan, sawah]
+}
+
+/// Saluran yang sama untuk enam pulau lain; artinya mengikuti palet di `medan.frag`.
+fn bahan_lain(nomor: u8, d: &Derau, (x, z, h): (f32, f32, f32), miring: f32, n: f32, [khusus, karst, gunung, sungai]: [f32; 4], desa: (f32, f32, f32)) -> [f32; 4] {
+    let vd = (x - desa.0).hypot(z - desa.1);
+    let mut batu = halus(0.17, 0.33, miring + n * 0.05);
+    let mut tanah = halus(4.4, 1.9, h + n * 1.3);
+    let rimbun = halus(0.02, 0.36, d.d2(x / 250.0 + 31.0, z / 250.0) + d.d2(x / 80.0, z / 80.0 + 9.0) * 0.35) * halus(5.0, 9.0, h) * halus(150.0, 190.0, vd);
+    let mut hutan = rimbun;
+    let mut tanda = 0.0;
+    match nomor {
+        1 => {
+            batu = batu.max(gunung * halus(40.0, 70.0, h) * 0.85);
+            tanah = tanah.max(sungai * 0.9);
+            hutan = karst * halus(5.5, 7.0, h);
+        }
+        2 => {
+            batu = batu.max(karst * halus(0.05, 0.22, miring + n * 0.03));
+            tanah = halus(8.0, 4.0, h + n * 1.5);
+            hutan = rimbun.max(karst * halus(14.0, 24.0, h));
+        }
+        3 => {
+            batu = halus(0.3, 0.5, miring + n * 0.1);
+            tanah = khusus * (1.0 - batu * 0.7);
+            hutan = rimbun * halus(120.0, 70.0, h) * (1.0 - khusus);
+        }
+        4 => {
+            batu = batu.max(gunung * halus(150.0, 320.0, h + n * 40.0) * 0.8);
+            tanah = tanah.max(halus(0.1, 0.5, d.d2(x / 130.0, z / 130.0 + 21.0)) * 0.8).max(sungai);
+            hutan = rimbun * halus(120.0, 60.0, h) * 0.8;
+            tanda = khusus;
+        }
+        5 => {
+            batu = halus(0.22, 0.42, miring + n * 0.07);
+            tanah = halus(0.35, 0.6, d.d2(x / 110.0, z / 110.0 + 4.0)) * 0.6;
+        }
+        _ => {
+            tanah = tanah.max(halus(0.1, 0.5, d.d2(x / 170.0 + 9.0, z / 170.0)) * 0.75);
+            tanda = khusus;
+        }
+    }
+    tanah = tanah.max(halus(40.0, 28.0, vd + n * 4.0) * 0.85);
+    let sisa = 1.0 - halus(0.2, 0.6, tanda);
+    [batu * sisa, tanah * sisa, hutan * (1.0 - batu) * sisa, tanda]
 }
 
 /// Tukar baris dan kolom, per kotak kecil supaya ramah singgahan memori.

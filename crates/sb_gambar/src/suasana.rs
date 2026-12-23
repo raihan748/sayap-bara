@@ -48,8 +48,10 @@ pub fn linear(h: u32) -> Vec3 {
 
 impl Suasana {
     /// `jam` 0..1, nilai di luar itu dibungkus.
-    pub fn pada(jam: f32, _pulau: u8) -> Self {
+    pub fn pada(jam: f32, pulau: u8) -> Self {
         let jam = if jam.is_finite() { jam.rem_euclid(1.0) } else { 0.4 };
+        // Arcapada: malam abadi
+        let jam = if pulau == 6 { 0.0 } else { jam };
         let i = KUNCI.iter().rposition(|k| k.0 <= jam).unwrap_or(0).min(KUNCI.len() - 2);
         let (a, b) = (&KUNCI[i], &KUNCI[i + 1]);
         let t = halus(0.0, 1.0, (jam - a.0) / (b.0 - a.0));
@@ -64,7 +66,7 @@ impl Suasana {
         let j = if siang { jam } else { (jam + 0.5).rem_euclid(1.0) };
         let sore = j > 0.5;
         let porsi = (if sore { (0.75 - j) / 0.25 } else { (j - 0.25) / 0.25 }).clamp(0.02, 1.0);
-        Self {
+        let dasar = Self {
             atas: layar(a.1).lerp(layar(b.1), t),
             cakrawala: layar(a.2).lerp(layar(b.2), t),
             pijar: layar(a.3).lerp(layar(b.3), t),
@@ -78,6 +80,52 @@ impl Suasana {
             bulan,
             porsi,
             sore,
+        };
+        match pulau {
+            1..=6 => dasar.warnai(&RONA[usize::from(pulau) - 1]),
+            _ => dasar,
         }
     }
+
+    /// Geser warna Arunika menuju palet pulau; fajar dan senja masih terasa.
+    fn warnai(mut self, r: &Rona) -> Self {
+        let m = self.malam;
+        self.atas = self.atas.lerp(layar(r.atas.0).lerp(layar(r.atas.1), m), 0.82);
+        self.cakrawala = self.cakrawala.lerp(layar(r.cakrawala.0).lerp(layar(r.cakrawala.1), m), 0.75);
+        self.pijar = self.pijar.lerp(layar(r.pijar), 0.6);
+        self.cahaya *= Vec3::from(r.cahaya);
+        self.amb_atas *= Vec3::from(r.amb_atas);
+        self.amb_bawah *= Vec3::from(r.amb_bawah);
+        self.lembah = self.lembah * r.lembah.0 + r.lembah.1;
+        self
+    }
 }
+
+struct Rona {
+    /// (siang, malam)
+    atas: (u32, u32),
+    cakrawala: (u32, u32),
+    pijar: u32,
+    /// Pengali cahaya dan ambien.
+    cahaya: [f32; 3],
+    amb_atas: [f32; 3],
+    amb_bawah: [f32; 3],
+    /// Kabut lembah: (pengali, tambahan).
+    lembah: (f32, f32),
+}
+
+#[rustfmt::skip]
+const RONA: [Rona; 6] = [
+    // Gurun Kencana: langit madu
+    Rona { atas: (0xb4834e, 0x1d1442), cakrawala: (0xffd486, 0x5c3a60), pijar: 0xffc25a, cahaya: [1.08, 0.94, 0.72], amb_atas: [1.1, 0.92, 0.78], amb_bawah: [1.5, 1.1, 0.65], lembah: (0.3, 0.0) },
+    // Laut Segara: toska
+    Rona { atas: (0x1184bd, 0x05233a), cakrawala: (0xbdf3e8, 0x1a5c6c), pijar: 0xd8fff0, cahaya: [0.95, 1.03, 1.02], amb_atas: [0.85, 1.1, 1.1], amb_bawah: [0.8, 1.15, 1.15], lembah: (0.5, 0.0) },
+    // Himawan: biru dan merah muda
+    Rona { atas: (0x5f86d6, 0x060e2e), cakrawala: (0xf6d0e2, 0x243a62), pijar: 0xffb8cc, cahaya: [0.90, 0.88, 0.98], amb_atas: [0.9, 0.98, 1.2], amb_bawah: [1.1, 1.15, 1.5], lembah: (0.8, 0.0004) },
+    // Kawah Geni: jingga kelabu
+    Rona { atas: (0x52454c, 0x140a10), cakrawala: (0xd9783a, 0x5c2514), pijar: 0xff6a20, cahaya: [0.95, 0.66, 0.46], amb_atas: [0.95, 0.75, 0.72], amb_bawah: [2.2, 0.95, 0.55], lembah: (0.6, 0.0012) },
+    // Langit Mega: cerah di atas awan
+    Rona { atas: (0x2467cc, 0x121a58), cakrawala: (0xe6f5ff, 0x5a6cb4), pijar: 0xfff2c8, cahaya: [1.02, 1.02, 1.0], amb_atas: [1.05, 1.05, 1.15], amb_bawah: [1.3, 1.35, 1.6], lembah: (0.2, 0.0006) },
+    // Arcapada: ungu perak
+    Rona { atas: (0x140930, 0x140930), cakrawala: (0x4c2e72, 0x4c2e72), pijar: 0xa878e0, cahaya: [1.35, 1.0, 1.55], amb_atas: [1.45, 1.1, 1.5], amb_bawah: [1.6, 1.1, 1.9], lembah: (1.0, 0.0006) },
+];

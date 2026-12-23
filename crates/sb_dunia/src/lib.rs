@@ -1,11 +1,13 @@
 //! Pembangkit pulau. Semua dibuat dari benih saat dimuat, tanpa berkas aset.
 pub mod arunika;
+mod bentuk;
 mod desa;
 mod panggang;
 mod sebar;
+mod tempat;
 
 use sb_kontrak::isi::Titik;
-use sb_kontrak::{Batas, Halangan, Lantai, Medan};
+use sb_kontrak::{ArusNaik, Batas, Halangan, Lantai, Medan};
 
 pub use arunika::Arunika;
 pub use panggang::{Kemajuan, Pembangun};
@@ -108,6 +110,7 @@ pub struct Pulau {
     pub titik: Vec<Titik>,
     /// Gerbang tiap balapan.
     pub gerbang: Vec<Vec<glam::Vec3>>,
+    pub arus: Vec<ArusNaik>,
 }
 
 /// Tinggi tanah di titik mana pun; di luar peta mengikuti tepinya.
@@ -129,11 +132,18 @@ impl Medan for Pulau {
 
     fn lantai(&self, x: f32, z: f32, _y: f32) -> Lantai {
         let t = self.tanah(x, z);
-        Lantai { tinggi: t.max(0.0), laut: t < 0.0, lahar: false }
+        // di Kawah Geni saluran keempat bahan menandai lahar
+        let petak = |v: f32| ((v + PARUH) / SEL).clamp(0.0, (N - 1) as f32) as usize;
+        let lahar = self.nomor == 4 && self.bahan.get((petak(z) * N + petak(x)) * 4 + 3).is_some_and(|&v| v > 127);
+        Lantai { tinggi: t.max(0.0), laut: t < 0.0, lahar }
     }
 
     fn halangan(&self) -> &[Halangan] {
         &self.halangan
+    }
+
+    fn arus_naik(&self) -> &[ArusNaik] {
+        &self.arus
     }
 
     fn titik(&self) -> &[Titik] {

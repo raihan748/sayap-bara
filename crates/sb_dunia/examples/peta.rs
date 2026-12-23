@@ -1,5 +1,5 @@
 //! Mencetak peta pulau sebagai gambar mentah untuk diperiksa mata.
-//! cargo run --release -p sb_dunia --example peta -- <berkas.ppm> [jam]
+//! cargo run --release -p sb_dunia --example peta -- <berkas.ppm> [jam] [pulau]
 use sb_dunia::{JenisPohon, N, PARUH, Pembangun, SEL};
 use sb_kontrak::matahari::arah_matahari;
 use std::io::Write;
@@ -8,7 +8,7 @@ fn main() {
     let arg: Vec<String> = std::env::args().collect();
     let jam: f32 = arg.get(2).and_then(|s| s.parse().ok()).unwrap_or(0.32);
     let t = std::time::Instant::now();
-    let mut b = Pembangun::baru(7341);
+    let mut b = Pembangun::untuk(arg.get(3).and_then(|s| s.parse().ok()).unwrap_or(0));
     let mut tahap = vec![];
     loop {
         let t0 = std::time::Instant::now();
