@@ -7,9 +7,9 @@ use sb_kontrak::{KeadaanNaga, PoseNaga};
 const PAPAN: [Papan; 8] = [Papan::Cahaya, Papan::Api, Papan::Asap, Papan::Bintang, Papan::Kelopak, Papan::Salju, Papan::Percik, Papan::Kunang];
 const BOLA: [Bola; 8] = [Bola::Surya, Bola::Gerhana, Bola::Es, Bola::Air, Bola::Petir, Bola::Gelap, Bola::Perisai, Bola::Peluru];
 const SINAR: [Sinar; 3] = [Sinar::Cahaya, Sinar::Petir, Sinar::Benang];
-const BENDA: [Benda; 16] = [
+const BENDA: [Benda; 18] = [
     Benda::Tombak, Benda::Kristal, Benda::Batu, Benda::Stupa, Benda::Candi, Benda::Pohon, Benda::Akar, Benda::Lentera, Benda::Tulang, Benda::Gong,
-    Benda::Peti, Benda::Telur, Benda::Gerbang, Benda::Menara, Benda::Orang, Benda::Perahu,
+    Benda::Peti, Benda::Telur, Benda::Gerbang, Benda::Menara, Benda::Orang, Benda::Perahu, Benda::Wulan, Benda::Raka,
 ];
 const SOSOK: [Sosok; 17] = [
     Sosok::Bayang, Sosok::Kembar, Sosok::Pelontar, Sosok::Perisai, Sosok::Penyelam, Sosok::Pengikat, Sosok::Penyanyi, Sosok::Cermin, Sosok::Penelan,

@@ -1,5 +1,5 @@
 // Cahaya, ambien, dan kabut mengikuti rumah.frag.
-uniform sampler2DArray uRinci; in vec3 vW; in vec3 vN; in vec4 vC; in vec2 vU; flat in vec4 vS; flat in vec2 vE; in float vP; out vec4 oC;
+uniform sampler2DArray uRinci; in vec3 vW; in vec3 vN; in vec4 vC; in vec2 vU; flat in vec4 vS; flat in vec2 vE; in float vP; in float vL; out vec4 oC;
 void main(){
   if(hilang(vS.z)) discard;
   vec3 rel=vW-uKam.xyz; float d=length(rel); vec3 rd=rel/d, n=normalize(vN); float b=vS.x;
@@ -12,6 +12,8 @@ void main(){
   float ndl=max(dot(n,uCahaya.xyz),0.0); vec3 h=normalize(uCahaya.xyz-rd); float kilap=pow(max(dot(n,h),0.0),24.0)*0.10*(b==SISIK?1.0:0.4);
   vec3 amb=mix(uAmbB.rgb*1.25,uAmbA.rgb,n.y*0.5+0.5)*vC.a;
   vec3 c=al*(uWarna.rgb*ndl*sinar*mix(0.6,1.0,vC.a)+amb)+uWarna.rgb*kilap*sinar;
+  // cahaya lentera di tangannya sendiri
+  c+=al*vec3(1.55,0.78,0.30)*vL;
   // mata, retakan, dan inti: selalu terbaca, makin terang dan berpendar menurut nyala
   float nyala=clamp(vE.x,0.0,1.0);
   c=mix(c,al*(1.0+2.2*nyala),vP);

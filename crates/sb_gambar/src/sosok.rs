@@ -38,6 +38,17 @@ pub fn gerak(i: usize) -> [f32; 4] {
     }
 }
 
+/// Letak lentera di tangan tokoh dan kuat cahayanya, untuk `uLampu`.
+fn lampu(i: usize) -> [f32; 4] {
+    match Benda::NAMA.get(i).copied().unwrap_or("") {
+        "orang" => [0.158, 0.36, 0.22, 0.75],
+        "raka" => [0.19, 0.70, 0.24, 0.95],
+        // tanpa lentera; remang hangat dari desa di depannya
+        "wulan" => [-0.25, 0.85, 0.75, 0.75],
+        _ => [0.0; 4],
+    }
+}
+
 /// Kerucut pandang yang longgar: tahan terhadap guling kamera dan layar selebar 2,4:1.
 pub struct Pandang {
     lihat: Mat4,
@@ -145,6 +156,7 @@ impl SosokGpu {
             self.prog.f4(gl, "uKecil", j.kecil);
             self.prog.f4(gl, "uBesar", j.besar);
             self.prog.f4(gl, "uGerak", gerak(i));
+            self.prog.f4(gl, "uLampu", lampu(i));
             unsafe {
                 gl.bind_vertex_array(Some(j.vao));
                 gl.bind_buffer(glow::ARRAY_BUFFER, Some(j.isi));

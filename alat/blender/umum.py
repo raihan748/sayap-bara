@@ -305,4 +305,6 @@ def simpan(nama):
     """Simpan .blend supaya bisa disunting tangan."""
     os.makedirs(SUMBER, exist_ok=True)
     bpy.context.preferences.filepaths.save_version = 0
+    # ruang kerja lain menyimpan folder Dokumen pemilik komputer di dalam berkas
+    bpy.data.batch_remove([w for w in bpy.data.workspaces if w != bpy.context.workspace])
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SUMBER, nama + ".blend"), compress=True)
