@@ -1,0 +1,12 @@
+{
+  "name": "sayap-bara-alat",
+  "private": true,
+  "type": "module",
+  "description": "Alat perakit dan perekam. Tidak ikut ke permainan.",
+  "dependencies": {
+    "@fontsource/barlow-semi-condensed": "^5",
+    "@fontsource/grenze-gotisch": "^5",
+    "binaryen": "134.0.0",
+    "three": "0.149.0"
+  }
+}
