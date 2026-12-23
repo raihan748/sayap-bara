@@ -730,6 +730,62 @@ impl Permainan {
         self.laga.ringkas()
     }
 
+    /// Satu bingkai film; lihat `film.rs`. `hidup` menjalankan permainan juga, dan kamera kosong memakai kamera permainan.
+    /// Jawabannya letak, arah, dan laju naga pemain, lalu 1 selama jurus berjalan.
+    pub fn film(&mut self, kamera: &[f32], naga: &[f32], gambar: &[f32], dt: f32, hidup: bool) -> Result<Vec<f32>, String> {
+        self.diam = true;
+        if hidup {
+            self.main_kan(dt);
+            self.laga.keluar.bunyi.clear();
+        } else {
+            self.waktu += dt;
+        }
+        let (w, h) = (self.kanvas.width(), self.kanvas.height());
+        let gerak = if hidup { dt * self.laga.laju_waktu() } else { dt };
+        let Some(b) = crate::film::Bidik::baca(kamera) else {
+            self.lukis(w, h, gerak)?;
+            return Ok(self.kabar_film());
+        };
+        self.jam = b.jam;
+        self.pelukis.ukuran(w, h, 1.0)?;
+        let mut pemain = crate::film::naga(naga);
+        let mut benda = crate::film::gambar(gambar);
+        if hidup {
+            let n = &self.naga;
+            let keadaan = KeadaanNaga { pos: n.pos, putaran: n.putaran(), kecepatan: n.kecepatan, pose: n.pose(), daya: self.daya };
+            pemain.insert(0, self.laga.tampil(keadaan));
+            pemain.extend_from_slice(&self.laga.keluar.naga);
+            benda.extend_from_slice(&self.laga.keluar.gambar);
+        }
+        let pelita = Pelita { pusat: b.pusat, kotak: Vec3::new(640.0, 236.0, 640.0), kuat: b.pelita, raka: None };
+        let (utama, lain) = if hidup || crate::film::bertunggangan(naga) { (pemain.first(), pemain.get(1..).unwrap_or_default()) } else { (None, &pemain[..]) };
+        self.pelukis.gambar(&Adegan { waktu: self.waktu, dt: gerak, jam: b.jam, lihat: b.lihat, kam: b.kam, fov: b.fov, laju: b.laju, sapu: 0.0, naga: utama, naga_lain: lain, gambar: &benda, pulau: self.nomor_pulau(), pelita, pita: b.pita, kabut: b.kabut, tirai: b.tirai });
+        Ok(self.kabar_film())
+    }
+
+    fn kabar_film(&self) -> Vec<f32> {
+        let n = &self.naga;
+        vec![n.pos.x, n.pos.y, n.pos.z, n.depan.x, n.depan.y, n.depan.z, n.laju, self.laga.sedang_ulti() as u8 as f32]
+    }
+
+    /// Letak titik penting pulau ini dan tinggi tanah di bawahnya, untuk menata adegan.
+    pub fn letak(&self, jenis: u8, nomor: u8) -> Vec<f32> {
+        const JENIS: [JenisTitik; 9] = [JenisTitik::Desa, JenisTitik::Menara, JenisTitik::Peti, JenisTitik::Balapan, JenisTitik::Teka, JenisTitik::SarangNaga, JenisTitik::Warga, JenisTitik::Arena, JenisTitik::Sarang];
+        let (Tahap::Main(p), Some(j)) = (&self.tahap, JENIS.get(jenis as usize)) else { return vec![] };
+        p.cari(*j, nomor).map_or(vec![], |t| vec![t.pos.x, t.pos.y, t.pos.z, p.lantai(t.pos.x, t.pos.z, t.pos.y).tinggi])
+    }
+
+    pub fn tanah(&self, x: f32, z: f32) -> f32 {
+        if let Tahap::Main(p) = &self.tahap { p.lantai(x, z, 900.0).tinggi } else { 0.0 }
+    }
+
+    pub fn siapkan_film(&mut self, w: u32, h: u32, mutu: u32) {
+        self.pelukis.mutu = Mutu::dari(mutu);
+        self.kanvas.set_width(w);
+        self.kanvas.set_height(h);
+        self.laga.tempur.bersihkan();
+    }
+
     pub fn lewati(&mut self, bagian: u32) {
         self.pelukis.lewati = bagian;
     }

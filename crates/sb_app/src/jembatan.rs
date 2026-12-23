@@ -131,3 +131,28 @@ pub fn sb_potret(adegan: &str, jam: f32) -> String {
         None => "belum siap".into(),
     })
 }
+
+/// Satu bingkai film, lihat `film.rs`.
+#[wasm_bindgen]
+pub fn sb_film(kamera: &[f32], naga: &[f32], gambar: &[f32], dt: f32, hidup: bool) -> Result<Vec<f32>, JsValue> {
+    dengan(|p| p.film(kamera, naga, gambar, dt, hidup))
+}
+
+#[wasm_bindgen]
+pub fn sb_film_siap(w: u32, h: u32, mutu: u32) {
+    let _ = dengan(|p| {
+        p.siapkan_film(w, h, mutu);
+        Ok(())
+    });
+}
+
+/// Letak satu titik penting: x, y, z, tinggi tanah. Kosong kalau tidak ada.
+#[wasm_bindgen]
+pub fn sb_letak(jenis: u8, nomor: u8) -> Vec<f32> {
+    dengan(|p| Ok(p.letak(jenis, nomor))).unwrap_or_default()
+}
+
+#[wasm_bindgen]
+pub fn sb_tanah(x: f32, z: f32) -> f32 {
+    dengan(|p| Ok(p.tanah(x, z))).unwrap_or(0.0)
+}
