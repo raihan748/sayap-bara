@@ -12,7 +12,7 @@
 | Naga | 24, dengan 6 bentuk tubuh dari Blender |
 | Pamungkas | 37 |
 | Misi cerita | 42 |
-| Bos | 7 |
+| Bos | 8 |
 
 Ada juga penjinakan naga, evolusi, pusaka, delapan bangunan desa, tugas harian, penjelajahan naga, album, Menara Seribu Sayap, dan Gerhana setelah tamat.
 
@@ -46,7 +46,7 @@ Shader medan sempat dua kali lebih lambat karena tabel warna tujuh pulau dibaca 
 
 - Belum dicoba di HP atau gamepad sungguhan.
 - Suara dan gamelan berjalan tanpa galat, tetapi belum pernah didengarkan.
-- Bos kedua sampai ketujuh hanya diuji lewat robot, belum dilihat saat bertarung.
+- Bos kedua sampai kedelapan hanya diuji lewat robot, belum dilihat saat bertarung.
 - Keseimbangan kesulitan hanya disetel dengan robot.
 - Belum dibuat: Pasar Purnama, tantang teman lewat tautan, kartu foto.
 - Musuh Pengikat dan serangan Hisap belum menarik pemain. Musuh Penelan belum memadamkan menara.
