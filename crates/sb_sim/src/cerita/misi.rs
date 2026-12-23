@@ -31,6 +31,8 @@ pub(super) struct Jalan {
     /// Lentera kawalan atau Penunggang Topeng.
     gerak: Vec3,
     tiba: bool,
+    /// Berapa kali waktunya habis: tiap kali waktunya dilonggarkan dan gerbangnya dilebarkan.
+    ulang: u8,
 }
 
 impl Jalan {
@@ -229,8 +231,10 @@ impl Cerita {
                 teks
             }
             Tujuan::Gerbang { teks, .. } => {
-                if j.titik.get(j.i).is_some_and(|p| jarak_ruas(*p, lalu, k.pos) < 24.0 + self.simpan.penunggang[0] as f32 * 1.5) {
-                    j.i += 1;
+                let lebar = 25.0 + self.simpan.penunggang[0] as f32 * 1.5 + 4.0 * j.ulang.min(5) as f32;
+                // melompati satu gerbang masih diterima, supaya sekali meleset tidak perlu berputar balik
+                if let Some(n) = (j.i..(j.i + 2).min(j.titik.len())).find(|&n| jarak_ruas(j.titik[n], lalu, k.pos) < lebar) {
+                    j.i = n + 1;
                     keluar.push(PerintahCerita::Bunyi(sb_kontrak::Bunyi::Gerbang));
                 }
                 selesai = j.i >= j.titik.len();
@@ -299,7 +303,7 @@ impl Cerita {
                 teks
             }
             Tujuan::Gelap { detik, teks, .. } => {
-                let penuh = self.batas_waktu(detik.max(6.0));
+                let penuh = self.batas_waktu(detik.max(6.0)) * (1.0 + 0.3 * j.ulang.min(8) as f32);
                 j.sisa -= dt;
                 if j.titik.get(j.i).is_some_and(|p| jarak_ruas(*p, lalu, k.pos) < 28.0) {
                     (j.i, j.sisa) = (j.i + 1, penuh);
@@ -349,9 +353,11 @@ impl Cerita {
             letakkan(k, j.mulai, j.sasaran, keluar);
             warta(keluar, "Waktunya habis. Sekali lagi!");
             let (mulai, id, ke) = (j.mulai, j.id, j.ke);
-            j = Jalan { id, ke, disapa: true, ..Default::default() };
+            let ulang = j.ulang.saturating_add(1);
+            j = Jalan { id, ke, ulang, disapa: true, ..Default::default() };
             // Disusun dari titik mulai semula, bukan dari tempat gagal.
             self.siapkan(&mut j, t, &KonteksCerita { pos: mulai, ..*k });
+            j.sisa *= 1.0 + 0.3 * ulang.min(8) as f32;
         }
         if selesai {
             self.catat_harian(Tugas::Tujuan, 1);
@@ -429,6 +435,6 @@ pub(super) fn gambar_gerbang(g: &mut Kanvas, titik: &[Vec3], ke: usize) {
         let maju = titik.get(n + 1).map_or(*p - titik.get(n.wrapping_sub(1)).copied().unwrap_or(*p - Vec3::Z), |q| *q - *p);
         let putaran = glam::Quat::from_rotation_y(maju.x.atan2(maju.z));
         let (warna, nyala) = if n == ke { (EMAS, 1.0) } else { (REDUP, 0.15) };
-        g.taruh(*p, Gambar::Benda { jenis: Benda::Gerbang, pos: *p - Vec3::Y * 20.0, putaran, skala: Vec3::splat(40.0), warna, nyala });
+        g.taruh(*p, Gambar::Benda { jenis: Benda::Gerbang, pos: *p, putaran, skala: Vec3::splat(23.0), warna, nyala });
     }
 }

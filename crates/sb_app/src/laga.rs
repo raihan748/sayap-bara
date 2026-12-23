@@ -82,6 +82,8 @@ pub struct Laga {
     perintah: Vec<PerintahCerita>,
     minta: Vec<Minta>,
     sudah_masuk: bool,
+    /// Bos yang mengalahkan pemain dan sisa nyawanya saat itu.
+    bos_lalu: Option<(u8, f32)>,
 }
 
 impl Laga {
@@ -107,6 +109,7 @@ impl Laga {
             perintah: vec![],
             minta: vec![],
             sudah_masuk: false,
+            bos_lalu: None,
         }
     }
 
@@ -423,6 +426,8 @@ impl Laga {
         };
         for k in &self.keluar.kejadian {
             match *k {
+                KejadianTempur::Tumbang => self.bos_lalu = self.tempur.bos().map(|b| (b.0, b.1)),
+                KejadianTempur::BosKalah(_) => self.bos_lalu = None,
                 KejadianTempur::Angka { pos, nilai, kuat } => angka(pos, format!("{nilai:.0}"), kuat),
                 KejadianTempur::Reaksi { nama, pos } => angka(pos + Vec3::Y * 4.0, nama.into(), 1),
                 KejadianTempur::HindarTepat => angka(l.naga.pos + Vec3::Y * 5.0, "Hindar tepat!".into(), 1),
@@ -441,7 +446,13 @@ impl Laga {
         for p in std::mem::take(&mut self.perintah) {
             match p {
                 PerintahCerita::Munculkan { jenis, pos, level } => self.tempur.munculkan(jenis, pos, level, sb_isi::pulau(l.pulau).unsur),
-                PerintahCerita::MunculkanBos { bos, pos, level } => self.tempur.munculkan_bos(bos, pos, level),
+                PerintahCerita::MunculkanBos { bos, pos, level } => {
+                    self.tempur.munculkan_bos(bos, pos, level);
+                    // percobaan berikutnya meneruskan yang lalu, bos hanya sempat pulih sedikit
+                    if let Some((_, n)) = self.bos_lalu.filter(|b| b.0 == bos) {
+                        self.tempur.atur_nyawa_bos(n + 0.06);
+                    }
+                }
                 PerintahCerita::BersihkanMusuh => self.tempur.bersihkan(),
                 PerintahCerita::Ucap(u) => {
                     if self.ucap.is_empty() {
@@ -620,28 +631,31 @@ mod uji {
         }
     }
 
-    /// Bermain di pulau sungguhan sampai pulau berikutnya terbuka.
+    /// Bermain dari misi pertama sampai tamat, di pulau dan tempur yang sebenarnya.
     #[test]
-    fn robot_menyelesaikan_pulau_pertama() {
+    fn robot_menamatkan_seluruh_cerita() {
         let mut r = Robot::baru(0, Simpanan::default());
-        let mut lalu = (0, 0.0);
-        while r.pindah.is_none() && r.t < 5400.0 {
+        let (mut lalu, mut catatan) = ((0, 0.0), vec![]);
+        while !r.laga.simpan().tamat {
             r.langkah();
-            let n = r.laga.simpan().misi_selesai.len();
+            let s = r.laga.simpan();
+            let n = s.misi_selesai.len();
             if n != lalu.0 {
-                println!("misi {n} selesai pada menit {:.1}", r.t / 60.0);
+                catatan.push(format!("{n}:{:.0}", r.t / 60.0));
                 lalu = (n, r.t);
             }
-            if (r.t * 30.0) as u32 % 600 == 0 && r.t < 400.0 {
-                let t = r.laga.cerita.tujuan();
-                println!("misi dbg {:.0} {:?} -> {:?} tinggi {:.0} laju {:.0} {:?} {}", r.t, r.naga.pos, t.pos, r.naga.tinggi, r.naga.laju, r.naga.keadaan, t.teks);
+            if let Some(tuju) = r.pindah.take() {
+                r.pulau = pulau(tuju);
+                let d = r.pulau.titik.iter().find(|t| t.jenis == sb_kontrak::isi::JenisTitik::Desa).map_or(Vec3::ZERO, |t| t.pos);
+                r.naga.taruh(d + Vec3::Y * 90.0, 0.0);
+                r.laga.masuk(&Lingkup { naga: &r.naga, bidik: r.naga.depan, medan: &r.pulau, pulau: tuju, detik_dinding: 1.8e9 + r.t as f64, hari: 20_833 });
+                lalu.1 = r.t;
             }
-            if r.t - lalu.1 > 1500.0 {
-                break;
-            }
+            let level = r.laga.simpan().naga.iter().map(|n| n.level).max();
+            assert!(r.t - lalu.1 < 1500.0, "macet di pulau {}, level {level:?}: {} di {:?}\nmisi:menit {}", r.pulau.nomor, r.laga.ringkas(), r.naga.pos, catatan.join(" "));
         }
-        println!("{} paling banyak {} perintah gambar", r.laga.ringkas(), r.paling_banyak);
-        assert!(r.laga.simpan().misi_selesai.len() >= sb_isi::MISI.len().min(6), "macet: {} di {:?}", r.laga.ringkas(), r.naga.pos);
+        println!("tamat pada menit {:.0}, {} naga, paling banyak {} perintah gambar\nmisi:menit {}", r.t / 60.0, r.laga.simpan().naga.len(), r.paling_banyak, catatan.join(" "));
+        assert!(r.paling_banyak < 1000);
     }
 
     #[test]

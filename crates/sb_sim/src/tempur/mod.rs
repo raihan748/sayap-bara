@@ -362,6 +362,14 @@ impl Tempur {
         self.dunia.tambah_bos(bos, pos, level);
     }
 
+    /// Bos melanjutkan dengan sisa nyawa 0..1, misalnya saat pemain mencoba lagi.
+    pub fn atur_nyawa_bos(&mut self, porsi: f32) {
+        let Some(n) = self.dunia.bos.as_ref().map(|b| b.nomor) else { return };
+        if let Some(m) = self.dunia.musuh.iter_mut().find(|m| m.nomor == n) {
+            m.nyawa = m.maks * porsi.clamp(0.05, 1.0);
+        }
+    }
+
     pub fn bersihkan(&mut self) {
         self.dunia.musuh.clear();
         self.dunia.peluru.clear();
