@@ -52,21 +52,24 @@ window.addEventListener('sb-gagal', e => gagal('Permainan terhenti karena gambar
 const pintu = new MessageChannel();
 const jeda = () => new Promise(r => { pintu.port1.onmessage = r; pintu.port2.postMessage(0); });
 
+// HP dan perangkat bermemori kecil memakai tekstur bos dan tokoh setengah ukuran: 5 MB, bukan 21 MB per model
+const hemat = (navigator.deviceMemory ?? 8) <= 4 || matchMedia('(pointer: coarse)').matches;
+const olah = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 async function pasang(nama, blob) {
   if (nama.endsWith('.sbm')) sb.pasang_model(nama.slice(0, -4), new Uint8Array(await blob.arrayBuffer()));
-  else sb.pasang_gambar(nama.slice(0, -5), await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+  else sb.pasang_gambar(nama.slice(0, -5), await createImageBitmap(blob, hemat && NANTI[nama] && nama.endsWith('_warna.webp') ? { ...olah, resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' } : olah));
 }
 
 // naga baru: tubuhnya diunduh diam-diam, sementara itu ia memakai tubuh Bara
 window.addEventListener('sb-model', async e => {
-  for (const nama of [`${e.detail}_warna.webp`, `${e.detail}_tinggi.webp`, `${e.detail}.sbm`]) {
+  for (const nama of [`${e.detail}_warna.webp`, `${e.detail}_tinggi.webp`, `${e.detail}_arah.webp`, `${e.detail}.sbm`]) {
     const a = NANTI[nama];
     if (!a) continue;
     try {
       const r = await fetch(new URL(a[0], import.meta.url));
       if (!r.ok) throw new Error(`${a[0]}: ${r.status}`);
       await pasang(nama, await r.blob());
-    } catch (galat) { console.warn('Tubuh naga belum terunduh', galat); }
+    } catch (galat) { console.warn('Model belum terunduh', galat); }
   }
 });
 window.addEventListener('sb-ekspor', async e => {

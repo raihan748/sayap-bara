@@ -11,6 +11,7 @@ use crate::pasca::{Akhir, Pasca};
 use crate::pohon::Hutan;
 use crate::rumah::Desa;
 use crate::sosok::SosokGpu;
+use crate::tokoh::TokohGpu;
 use crate::suasana::Suasana;
 use crate::tekstur;
 use bytemuck::Zeroable;
@@ -86,6 +87,7 @@ pub struct Pelukis {
     desa: Desa,
     naga: Naga,
     sosok: SosokGpu,
+    tokoh: TokohGpu,
     vfx: Vfx,
     pasca: Pasca,
     laju: f32,
@@ -116,6 +118,7 @@ impl Pelukis {
             desa: Desa::baru(&gl)?,
             naga: Naga::baru(&gl)?,
             sosok: SosokGpu::baru(&gl)?,
+            tokoh: TokohGpu::baru(&gl)?,
             vfx: Vfx::baru(&gl)?,
             pasca: Pasca::baru(&gl)?,
             gl,
@@ -147,6 +150,7 @@ impl Pelukis {
             "pohon" => self.hutan.pasang(&self.gl, &m),
             "rumah" | "adat" => self.desa.pasang(&self.gl, &m),
             "benda" | "musuh" => self.sosok.pasang(&self.gl, nama, &m),
+            _ if crate::tokoh::milik(nama) => self.tokoh.pasang(&self.gl, nama, &m),
             _ => self.naga.pasang(&self.gl, nama, &m),
         }
     }
@@ -156,6 +160,8 @@ impl Pelukis {
         match nama {
             "daun" => self.hutan.pasang_daun(&self.gl, unggah),
             _ => match nama.rsplit_once('_') {
+                Some((n, "warna")) if crate::tokoh::milik(n) => self.tokoh.pasang_warna(&self.gl, n, unggah),
+                Some((n, "arah")) => self.tokoh.pasang_arah(&self.gl, n, unggah),
                 Some((n, "warna")) => self.naga.pasang_warna(&self.gl, n, unggah),
                 Some((n, "tinggi")) => self.naga.pasang_tinggi(&self.gl, n, unggah),
                 _ => Err(format!("gambar {nama} tidak dikenal")),
@@ -163,9 +169,15 @@ impl Pelukis {
         }
     }
 
+    /// Bos dan tokoh yang pernah hendak digambar, untuk diunduh bila belum ada.
+    pub fn tokoh_perlu(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.tokoh.perlu()
+    }
+
     /// Naga berpindah tempat mendadak: gerak lanjutannya dimulai dari awal.
     pub fn segarkan(&mut self) {
         self.naga.segarkan();
+        self.tokoh.segarkan();
         self.cahaya.segarkan();
         self.laju = 0.0;
     }
@@ -199,10 +211,15 @@ impl Pelukis {
         putar.w_axis = Vec4::W;
         let (w, h) = self.pasca.ukuran();
         self.laju = redam(self.laju, halus(48.0, 112.0, a.laju), 3.0, a.dt);
+        self.naga.gerakkan(a);
+        self.tokoh.gerakkan(a);
+        let genggam = self.naga.tunggangan(a.kam, self.mutu).and_then(|t| self.tokoh.tunggang(&t, a));
+        self.naga.pegang(genggam);
+        let sorot = self.tokoh.sorot(a.kam, s.arah, a.naga.map(|n| n.keadaan.pos.distance(a.kam)));
         let b = Bingkai {
             vp: vp.to_cols_array(),
             balik: (proyeksi * putar).inverse().to_cols_array(),
-            bayang: a.naga.map_or(Mat4::from_scale(Vec3::ZERO), |n| Naga::cahaya(n.keadaan.pos, s.arah)).to_cols_array(),
+            bayang: sorot.or_else(|| a.naga.map(|n| Naga::cahaya(n.keadaan.pos, s.arah, crate::naga::CAKUP, 40.0, 440.0))).unwrap_or(Mat4::from_scale(Vec3::ZERO)).to_cols_array(),
             kam: a.kam.extend(a.waktu).to_array(),
             cahaya: s.arah.extend(s.porsi).to_array(),
             warna: s.cahaya.extend(s.malam).to_array(),
@@ -230,7 +247,6 @@ impl Pelukis {
             self.hutan.panggang(gl, self.ubo);
             unsafe { gl.buffer_sub_data_u8_slice(glow::UNIFORM_BUFFER, 0, bytemuck::bytes_of(&b)) };
         }
-        self.naga.gerakkan(a);
         if a.naga.is_some() {
             if let Some(u) = self.naga.ujung_sayap() {
                 self.cahaya.catat(u, a.waktu, a.pita[1]);
@@ -238,13 +254,18 @@ impl Pelukis {
         }
         // peta bayangan dibersihkan walau naga tidak ada, supaya bayangan lama tidak tertinggal
         self.naga.bayangkan(gl, a.naga.is_some() && ada(256), &self.hitung);
+        if ada(1024) {
+            self.tokoh.bayangkan(gl, &self.hitung);
+        }
         pasang(gl, DERAU + 1, self.naga.bayang.tek);
         self.pasca.buka(gl);
         if ada(256) {
             self.naga.gambar(gl, a, self.mutu, &self.hitung);
         }
         if ada(1024) {
-            self.sosok.gambar(gl, a, self.mutu, &self.hitung);
+            self.tokoh.gambar(gl, &self.hitung);
+            let tokoh = &self.tokoh;
+            self.sosok.gambar(gl, a, self.mutu, |s| tokoh.siap(s), &self.hitung);
         }
         let contoh = self.mutu != Mutu::Rendah && ada(16);
         if ada(128) {

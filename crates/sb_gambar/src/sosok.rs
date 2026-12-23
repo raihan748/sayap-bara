@@ -70,14 +70,23 @@ pub fn jari_jaring(j: &Jaring) -> f32 {
     Vec3::from_array([0, 1, 2].map(|i| j.kecil[i].abs().max((j.kecil[i] + j.besar[i] * 65535.0).abs()))).length() * 1.25
 }
 
+/// Nenek Wulan dan Raka memakai jaring cadangan dari `benda.sbm`.
+pub fn jaring(s: Sosok) -> usize {
+    match s {
+        Sosok::Wulan => Benda::Wulan as usize,
+        Sosok::Raka => Benda::Raka as usize,
+        _ => BENDA + s as usize,
+    }
+}
+
 /// Kumpulkan salinan per jaring. `jari` nol berarti jaringnya belum dimuat.
 pub fn susun(daftar: &[Gambar], jari: &[f32; JARING], pandang: &Pandang, kumpul: &mut [Vec<Salinan>]) {
     kumpul.iter_mut().for_each(Vec::clear);
     for g in daftar {
         let (i, pos, putaran, skala, warna, ekor): (usize, Vec3, Quat, Vec3, [f32; 4], [f32; 4]) = match *g {
             Gambar::Benda { jenis, pos, putaran, skala, warna, nyala } => (jenis as usize, pos, putaran, skala, warna, [nyala, 0.0, 0.0, 0.0]),
-            Gambar::Sosok { jenis, pos, putaran, skala, fase, luka, warna, nyala } => {
-                (BENDA + jenis as usize, pos, putaran, Vec3::splat(skala), warna, [nyala, luka.clamp(0.0, 1.0), fase, 0.0])
+            Gambar::Sosok { jenis, pos, putaran, skala, fase, luka, warna, nyala, .. } => {
+                (jaring(jenis), pos, putaran, Vec3::splat(skala), warna, [nyala, luka.clamp(0.0, 1.0), fase, 0.0])
             }
             _ => continue,
         };
@@ -137,6 +146,10 @@ impl SosokGpu {
     pub fn pasang(&mut self, gl: &Gl, nama: &str, m: &Model) -> Result<(), String> {
         let (awal, daftar): (usize, &[&str]) = if nama == "benda" { (0, &Benda::NAMA) } else { (BENDA, &Sosok::NAMA) };
         for ((n, jala), jari) in daftar.iter().zip(self.jala.iter_mut().skip(awal)).zip(self.jari.iter_mut().skip(awal)) {
+            // Wulan dan Raka hanya ada di berkas benda
+            if awal > 0 && matches!(*n, "wulan" | "raka") {
+                continue;
+            }
             let j = m.cari(n)?;
             *jala = Some(Jala::baru(gl, j)?);
             *jari = jari_jaring(j);
@@ -145,8 +158,10 @@ impl SosokGpu {
     }
 
     /// Bersama benda padat lain: menulis kedalaman, alfa keluaran adalah kekuatan bloom.
-    pub fn gambar(&mut self, gl: &Gl, a: &Adegan, _mutu: Mutu, hitung: &Hitung) {
-        susun(a.gambar, &self.jari, &Pandang::baru(a.lihat, a.fov), &mut self.kumpul);
+    /// `lewat`: sosok yang sudah digambar sebagai tokoh bertulang.
+    pub fn gambar(&mut self, gl: &Gl, a: &Adegan, _mutu: Mutu, lewat: impl Fn(Sosok) -> bool, hitung: &Hitung) {
+        let daftar: Vec<Gambar> = a.gambar.iter().filter(|g| !matches!(g, Gambar::Sosok { jenis, .. } if lewat(*jenis))).copied().collect();
+        susun(&daftar, &self.jari, &Pandang::baru(a.lihat, a.fov), &mut self.kumpul);
         if self.kumpul.iter().all(Vec::is_empty) {
             return;
         }

@@ -182,3 +182,30 @@ fn lima_menit_acak_tanpa_nan() {
     }
     println!("gambar terbanyak {terbanyak}");
 }
+
+#[test]
+fn bos_bertulang_meraung_saat_muncul_lalu_menyerang_dengan_gerak_utuh() {
+    for id in 0..4 {
+        let mut t = regu();
+        t.munculkan_bos(id, DIAM + Vec3::new(0.0, 10.0, 70.0), 1);
+        let (mut catatan, mut serangan) = (vec![], 0);
+        for f in 0..60 * 40 {
+            let b = bidik_ke(&t, true);
+            let k = langkah(&mut t, f as f32 * DT, b, MasukanTempur::default(), true);
+            let aksi = k.gambar.iter().find_map(|g| match g {
+                Gambar::Sosok { jenis, aksi, .. } if jenis.bertulang().is_some() => Some(*aksi),
+                _ => None,
+            });
+            catatan.push(aksi.unwrap_or_else(|| panic!("bos {id} hilang di bingkai {f}")));
+        }
+        assert_eq!(catatan[2][0], 2.0, "bos {id} tidak meraung saat muncul");
+        for w in catatan.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            assert!((0.0..=1.0).contains(&b[1]) && [0.0, 1.0, 2.0].contains(&b[0]), "bos {id}: {b:?}");
+            // gerak yang sama maju mulus, tidak melompat ke tengah
+            assert!(a[0] != b[0] || b[1] - a[1] < 0.08, "bos {id} melompat {a:?} -> {b:?}");
+            serangan += usize::from(b[0] == 1.0 && a[0] != 1.0);
+        }
+        assert!(serangan >= 2, "bos {id} hanya menyerang {serangan} kali dalam 40 detik");
+    }
+}

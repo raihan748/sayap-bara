@@ -11,9 +11,10 @@ const BENDA: [Benda; 18] = [
     Benda::Tombak, Benda::Kristal, Benda::Batu, Benda::Stupa, Benda::Candi, Benda::Pohon, Benda::Akar, Benda::Lentera, Benda::Tulang, Benda::Gong,
     Benda::Peti, Benda::Telur, Benda::Gerbang, Benda::Menara, Benda::Orang, Benda::Perahu, Benda::Wulan, Benda::Raka,
 ];
-const SOSOK: [Sosok; 17] = [
+const SOSOK: [Sosok; 19] = [
     Sosok::Bayang, Sosok::Kembar, Sosok::Pelontar, Sosok::Perisai, Sosok::Penyelam, Sosok::Pengikat, Sosok::Penyanyi, Sosok::Cermin, Sosok::Penelan,
     Sosok::Ranjau, Sosok::Ubur, Sosok::Topeng, Sosok::PariInduk, Sosok::AkarMurka, Sosok::WatuMurka, Sosok::PenelanKapal, Sosok::KidungBeku,
+    Sosok::Wulan, Sosok::Raka,
 ];
 
 /// Banyaknya angka untuk satu naga dan satu benda.
@@ -110,7 +111,7 @@ pub fn gambar(v: &[f32]) -> Vec<Gambar> {
                 5 => Gambar::Corong { pos: b.v(), jari: b.a(), tinggi: b.a(), putar: b.a(), warna: b.w() },
                 6 => Gambar::Ombak { pos: b.v(), arah: b.v().normalize_or(Vec3::Z), lebar: b.a(), tinggi: b.a(), warna: b.w() },
                 7 => Gambar::Benda { jenis: b.pilih(&BENDA)?, pos: b.v(), putaran: b.putaran(), skala: b.v(), warna: b.w(), nyala: b.a() },
-                8 => Gambar::Sosok { jenis: b.pilih(&SOSOK)?, pos: b.v(), putaran: b.putaran(), skala: b.a(), fase: b.a(), luka: b.a(), warna: b.w(), nyala: b.a() },
+                8 => Gambar::Sosok { jenis: b.pilih(&SOSOK)?, pos: b.v(), putaran: b.putaran(), skala: b.a(), fase: b.a(), luka: b.a(), warna: b.w(), nyala: b.a(), aksi: [b.a(), b.a()] },
                 9 => Gambar::Butir { jenis: b.pilih(&PAPAN)?, pos: b.v(), laju: b.v(), sebar: b.a(), jumlah: b.a().clamp(0.0, 400.0) as u16, umur: b.a(), besar: b.a(), jatuh: b.a(), warna: b.w(), nyala: b.a() },
                 10 => Gambar::Tirai { warna: b.w() },
                 11 => Gambar::Wayang { kuat: b.a() },

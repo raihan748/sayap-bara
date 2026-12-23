@@ -495,7 +495,7 @@ impl Dunia {
             let pingsan = m.pingsan > 0.0;
             let putaran = Quat::from_rotation_y(m.arah.x.atan2(m.arah.z));
             let nyala = if pingsan { 0.05 } else { 0.35 + m.luka * 0.4 };
-            keluar.gambar.push(Gambar::Sosok { jenis: sosok, pos: m.pos, putaran, skala: m.jari, fase: if m.beku > 0.0 { 0.0 } else { m.t }, luka: m.luka, warna: badan, nyala });
+            keluar.gambar.push(Gambar::Sosok { jenis: sosok, pos: m.pos, putaran, skala: m.jari, fase: if m.beku > 0.0 { 0.0 } else { m.t }, luka: m.luka, warna: badan, nyala, aksi: [0.0; 2] });
             if !pingsan {
                 keluar.gambar.push(Gambar::Papan { jenis: Papan::Cahaya, pos: m.pos, jari: m.jari * 1.5, putar: 0.0, warna: warna(u, 0.28), nyala: 0.6 });
             }

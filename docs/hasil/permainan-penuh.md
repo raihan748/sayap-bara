@@ -20,11 +20,22 @@ Ada juga penjinakan naga, evolusi, pusaka, delapan bangunan desa, tugas harian, 
 |---|---|---|
 | ![](gambar/jurus.jpg) | ![](gambar/naga.jpg) | ![](gambar/bos.jpg) |
 
+## Bos dan tokoh dari Blender
+
+Empat bos (Akar Murka, Watu Murka, Penelan Kapal, Kidung Beku), Raka, Nenek Wulan, dan penunggang naga dipahat di Blender lewat skrip di `alat/blender/`, lengkap dengan rangka 17 sampai 60 tulang dan tiga rekaman gerak: diam, menyerang, meraung.
+
+- Gerak bos mengikuti serangannya: ancang-ancang selesai tepat saat tanda bahayanya habis.
+- Penunggang ikut condong, menunjuk saat naganya menyembur, dan mengepalkan tangan ke langit saat pamungkasnya penuh.
+- Model baru diunduh saat pertama diperlukan. Selama belum tiba, permainan memakai bentuk lama.
+- HP dan perangkat bermemori kecil memakai tekstur setengah ukuran.
+
+Geni Ulo, Kala Gelap, dan Raka bertarung sebagai naga, jadi memakai tubuh naga dari Blender yang sudah ada. Sang Gerhana tetap bola gelap yang digambar shader.
+
 ## Diuji
 
 - **Cerita bisa ditamatkan.** Robot memainkan 42 misi di tujuh pulau sungguhan sampai tamat: 230 menit waktu permainan, tanpa isi sampingan. Lama bermain orang sungguhan belum diukur.
 - Semua 37 jurus dijalankan sampai tuntas di tujuh pulau, dengan dan tanpa musuh.
-- 91 uji otomatis lulus.
+- 98 uji otomatis lulus.
 - Di browser: tujuh pulau, 24 naga, 37 jurus, bos pertama, delapan menu, layar laptop, HP mendatar, dan HP tegak. Klik, papan ketik, simpan, hapus simpanan, dan pindah pulau lewat peta berjalan. Pindah pulau 0,8–1,7 detik.
 
 ## Ukuran dan kecepatan

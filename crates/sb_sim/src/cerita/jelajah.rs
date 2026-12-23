@@ -123,7 +123,7 @@ impl Cerita {
                     if jauh <= JARAK_GAMBAR {
                         let pos = keliling(k, t.pos, k.waktu * 0.22 + n as f32, 70.0, 45.0);
                         self.sisi.liar = Some((id, pos));
-                        g.taruh(pos, Gambar::Sosok { jenis: Sosok::PariInduk, pos, putaran: glam::Quat::from_rotation_y(k.waktu * 0.22 + n as f32 + 1.57), skala: 7.0, fase: k.waktu * 3.0, luka: 0.0, warna: EMAS, nyala: 0.7 });
+                        g.taruh(pos, Gambar::Sosok { jenis: Sosok::PariInduk, pos, putaran: glam::Quat::from_rotation_y(k.waktu * 0.22 + n as f32 + 1.57), skala: 7.0, fase: k.waktu * 3.0, luka: 0.0, warna: EMAS, nyala: 0.7, aksi: [0.0; 2] });
                         if self.sisi.jinak.0 != id {
                             self.sisi.jinak = (id, 0.0);
                         }

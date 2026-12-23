@@ -1,6 +1,6 @@
 //! Membaca `.sbm`, berkas model yang diekspor dari Blender oleh `alat/blender/umum.py`.
 use crate::gl::*;
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use glow::HasContext;
 
 /// Batas larik `uTulang` di `naga.vert`; tiga vec4 per tulang harus muat di 256 uniform.
@@ -27,10 +27,42 @@ pub struct Tulang {
     pub pos: Vec3,
 }
 
+/// Satu rekaman gerak: putaran tiap tulang dan geseran tulang pertama pada tiap bingkai.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Klip {
+    pub nama: String,
+    pub fps: f32,
+    pub tulang: usize,
+    putar: Vec<[i16; 4]>,
+    geser: Vec<Vec3>,
+}
+
+impl Klip {
+    pub fn lama(&self) -> f32 {
+        self.geser.len().saturating_sub(1) as f32 / self.fps
+    }
+    fn antara(&self, bingkai: f32) -> (usize, usize, f32) {
+        let akhir = self.geser.len() - 1;
+        let f = bingkai.clamp(0.0, akhir as f32);
+        (f as usize, (f as usize + 1).min(akhir), f.fract())
+    }
+    pub fn putaran(&self, tulang: usize, bingkai: f32) -> Quat {
+        let (a, b, t) = self.antara(bingkai);
+        let q = |i: usize| self.putar.get(i * self.tulang + tulang).map_or(Quat::IDENTITY, |v| Quat::from_array(v.map(|x| f32::from(x) / 32767.0)));
+        q(a).lerp(q(b), t)
+    }
+    pub fn geseran(&self, bingkai: f32) -> Vec3 {
+        let (a, b, t) = self.antara(bingkai);
+        self.geser[a].lerp(self.geser[b], t)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Model {
     pub tulang: Vec<Tulang>,
     pub jaring: Vec<Jaring>,
+    /// Hanya tokoh dan bos; naga digerakkan oleh `gerak.rs`.
+    pub klip: Vec<Klip>,
 }
 
 struct Pembaca<'a>(&'a [u8]);
@@ -95,7 +127,26 @@ impl Model {
             }
             jaring.push(Jaring { nama, bertulang, kecil, besar, skala_uv, banyak: nt, titik, indeks });
         }
-        Ok(Self { tulang, jaring })
+        let mut klip = vec![];
+        if !p.0.is_empty() {
+            if p.ambil(4)? != b"GRK1" {
+                return Err("rekaman gerak tidak dikenal".into());
+            }
+            for _ in 0..p.u32()? {
+                let nama = String::from_utf8_lossy(p.ambil(8)?).trim_end_matches('\0').to_string();
+                let (n, fps) = (p.u32()?, p.f32()?);
+                if n == 0 || n > 4096 || !(1.0..=120.0).contains(&fps) {
+                    return Err(format!("gerak {nama}: ukuran tidak masuk akal"));
+                }
+                let putar = p.ambil(n * nt * 8)?.chunks_exact(8).map(|b| [0, 2, 4, 6].map(|i| i16::from_le_bytes([b[i], b[i + 1]]))).collect();
+                let mut geser = Vec::with_capacity(n);
+                for _ in 0..n {
+                    geser.push(Vec3::new(p.f32()?, p.f32()?, p.f32()?));
+                }
+                klip.push(Klip { nama, fps, tulang: nt, putar, geser });
+            }
+        }
+        Ok(Self { tulang, jaring, klip })
     }
 
     pub fn cari(&self, nama: &str) -> Result<&Jaring, String> {

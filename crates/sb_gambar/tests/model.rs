@@ -81,3 +81,38 @@ fn enam_tubuh_naga_lengkap_dan_hemat() {
         }
     }
 }
+
+/// Bos dan tokoh utama: jaring, rangka, dan tiga rekaman geraknya dari Blender.
+#[test]
+fn semua_tokoh_bertulang_lengkap_dan_geraknya_mulus() {
+    use glam::{Mat4, Quat};
+    for (nama, segitiga) in [("akarmurka", 25_000), ("watumurka", 20_000), ("penelankapal", 18_000), ("kidungbeku", 18_000), ("wulan", 13_000), ("raka", 13_000), ("penunggang", 14_000)] {
+        let m = Model::baca(&berkas(&format!("{nama}.sbm"))).unwrap();
+        let banyak: usize = m.jaring.iter().map(|j| j.indeks.len() / 3).sum();
+        assert!(banyak <= segitiga, "{nama} {banyak} segitiga");
+        assert!(m.jaring.iter().all(|j| j.bertulang), "{nama} tidak bertulang");
+        let kb: u64 = ["_warna.webp", "_arah.webp"].iter().map(|x| std::fs::metadata(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../model/jadi/{nama}{x}"))).unwrap().len() / 1024).sum();
+        assert!(kb < 1500, "{nama} teksturnya {kb} KB");
+        assert_eq!(m.klip.iter().map(|k| k.nama.as_str()).collect::<Vec<_>>(), ["diam", "serang", "raung"], "{nama}");
+        for (n, k) in m.klip.iter().enumerate() {
+            let akhir = k.lama() * k.fps;
+            for i in 0..m.tulang.len() {
+                // aksi mulai dan berakhir pada sikap diam, dan gerak diam bersambung dengan awalnya
+                let (a, b) = (k.putaran(i, 0.0), k.putaran(i, akhir));
+                assert!(a.angle_between(b) < 0.05, "{nama} {} tulang {} patah di sambungan", k.nama, m.tulang[i].nama);
+                assert!(n == 0 || a.angle_between(Quat::IDENTITY) < 0.05, "{nama} {} tidak mulai dari diam", k.nama);
+                // tidak ada tulang yang meloncat antarbingkai
+                for f in 1..=akhir as usize {
+                    let d = k.putaran(i, f as f32 - 1.0).angle_between(k.putaran(i, f as f32));
+                    assert!(d < 0.75, "{nama} {} tulang {} meloncat {d} di bingkai {f}", k.nama, m.tulang[i].nama);
+                }
+            }
+        }
+        let mut keluar = vec![];
+        for aksi in [[0.0, 0.0], [1.0, 0.5], [2.0, 0.4], [2.0, 9.0], [7.0, 0.5]] {
+            sb_gambar::pose(&m.tulang, &m.klip, 3.7, aksi, Mat4::IDENTITY, &mut keluar);
+            assert_eq!(keluar.len(), m.tulang.len() * 3);
+            assert!(keluar.iter().flatten().all(|x| x.is_finite() && x.abs() < 12.0), "{nama} {aksi:?}");
+        }
+    }
+}

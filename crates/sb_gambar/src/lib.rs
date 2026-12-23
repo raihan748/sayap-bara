@@ -19,11 +19,13 @@ mod rumah;
 mod sosok;
 mod suasana;
 mod tekstur;
+mod tokoh;
 mod vfx;
 
 pub use cahaya::Pelita;
 pub use gl::{Gl, Hitung};
 pub use gerak::Gerak;
-pub use model::{Jaring, Model, Tulang};
+pub use model::{Jaring, Klip, Model, Tulang};
 pub use pelukis::{Adegan, Mutu, Pelukis};
 pub use suasana::Suasana;
+pub use tokoh::pose;

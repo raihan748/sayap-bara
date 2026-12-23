@@ -254,8 +254,9 @@ impl Permainan {
             }
         }
         // halaman mengunduh tubuh naga baru saat pertama kali diperlukan
+        let bos = sb_isi::BOS.get(self.nomor_pulau() as usize).and_then(|b| if let sb_kontrak::isi::WujudBos::Sosok(s) = b.wujud { sb_kontrak::tampil::Sosok::NAMA.get(s as usize).copied() } else { None });
         let perlu = self.laga.simpan().formasi.iter().flatten().copied().chain(self.laga.keluar.naga.iter().map(|n| n.id));
-        for n in perlu.map(|id| sb_isi::naga(id).tubuh.model()).collect::<Vec<_>>() {
+        for n in perlu.map(|id| sb_isi::naga(id).tubuh.model()).chain(self.pelukis.tokoh_perlu()).chain(bos).collect::<Vec<_>>() {
             if !self.diminta.contains(&n) {
                 self.diminta.push(n);
                 kirim_peristiwa("sb-model", n);
@@ -735,12 +736,17 @@ impl Permainan {
     }
 
     /// Satu bingkai film; lihat `film.rs`. `hidup` menjalankan permainan juga, dan kamera kosong memakai kamera permainan.
-    /// Jawabannya letak, arah, dan laju naga pemain, lalu 1 selama jurus berjalan.
+    /// Jawabannya letak, arah, dan laju naga pemain, 1 selama jurus berjalan, lalu pasangan nomor dan kuatnya bunyi.
     pub fn film(&mut self, kamera: &[f32], naga: &[f32], gambar: &[f32], dt: f32, hidup: bool) -> Result<Vec<f32>, String> {
         self.diam = true;
+        let mut bunyi = vec![];
         if hidup {
             self.main_kan(dt);
-            self.laga.keluar.bunyi.clear();
+            // penata suara film memakai saat kejadian yang sebenarnya
+            for b in self.laga.keluar.bunyi.drain(..) {
+                let nomor = sb_suara::sintesis::semua().iter().position(|x| *x == b.bunyi).unwrap_or(0);
+                bunyi.extend([nomor as f32, b.kuat]);
+            }
         } else {
             self.waktu += dt;
         }
@@ -748,7 +754,7 @@ impl Permainan {
         let gerak = if hidup { dt * self.laga.laju_waktu() } else { dt };
         let Some(b) = crate::film::Bidik::baca(kamera) else {
             self.lukis(w, h, gerak)?;
-            return Ok(self.kabar_film());
+            return Ok([self.kabar_film(), bunyi].concat());
         };
         self.jam = b.jam;
         self.pelukis.ukuran(w, h, 1.0)?;
@@ -764,7 +770,7 @@ impl Permainan {
         let pelita = Pelita { pusat: b.pusat, kotak: Vec3::new(640.0, 236.0, 640.0), kuat: b.pelita, raka: None };
         let (utama, lain) = if hidup || crate::film::bertunggangan(naga) { (pemain.first(), pemain.get(1..).unwrap_or_default()) } else { (None, &pemain[..]) };
         self.pelukis.gambar(&Adegan { waktu: self.waktu, dt: gerak, jam: b.jam, lihat: b.lihat, kam: b.kam, fov: b.fov, laju: b.laju, sapu: 0.0, naga: utama, naga_lain: lain, gambar: &benda, pulau: self.nomor_pulau(), pelita, pita: b.pita, kabut: b.kabut, tirai: b.tirai });
-        Ok(self.kabar_film())
+        Ok([self.kabar_film(), bunyi].concat())
     }
 
     fn kabar_film(&self) -> Vec<f32> {

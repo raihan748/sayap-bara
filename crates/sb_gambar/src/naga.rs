@@ -11,13 +11,15 @@ use sb_kontrak::isi::Tubuh;
 
 const BAYANG: i32 = 512;
 /// Setengah lebar daerah yang tercakup peta bayangan.
-const CAKUP: f32 = 15.0;
+pub const CAKUP: f32 = 15.0;
 
 pub struct PetaBayang {
     pub tek: glow::Texture,
     fbo: glow::Framebuffer,
 }
 
+/// Lebar punggung di pelana tiap tubuh; kaki penunggang mengangkang mengikutinya.
+const LEBAR: [f32; TUBUH] = [1.0, 0.72, 0.755, 0.747, 2.0, 1.9];
 const TUBUH: usize = Tubuh::SEMUA.len();
 /// Naga tambahan yang digambar paling banyak.
 const LAIN: usize = 4;
@@ -46,6 +48,18 @@ struct Rupa {
     tulang: Vec<[f32; 4]>,
 }
 
+/// Pelana naga pemain pada bingkai ini, untuk penunggang di `tokoh.rs`.
+pub struct Tunggangan {
+    pub pelana: Mat4,
+    pub badan: Quat,
+    pub kepala: Quat,
+    pub selendang: [Quat; 6],
+    pub skala: f32,
+    pub lebar: f32,
+    pub rahang: f32,
+    pub daya: f32,
+}
+
 pub struct Naga {
     prog: Program,
     hantu: Program,
@@ -60,6 +74,11 @@ const SATU: [[f32; 8]; 1] = [[0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.5, 1.0]];
 
 fn nomor(nama: &str) -> Result<usize, String> {
     Tubuh::SEMUA.iter().position(|t| t.model() == nama).ok_or_else(|| format!("tubuh naga {nama} tidak dikenal"))
+}
+
+/// Batas jarak model rinci.
+fn jauh(mutu: Mutu) -> f32 {
+    if mutu == Mutu::Rendah { 26.0 } else { 60.0 }
 }
 
 fn linear(h: u32) -> Vec3 {
@@ -171,6 +190,27 @@ impl Naga {
         }
     }
 
+    /// Kosong bila penunggangnya terlalu jauh untuk digambar rinci.
+    pub fn tunggangan(&self, kam: Vec3, mutu: Mutu) -> Option<Tunggangan> {
+        let r = self.pemain.as_ref().filter(|r| r.tampil.hantu <= 0.0)?;
+        let skala = if r.tampil.skala > 0.0 { r.tampil.skala } else { 1.0 };
+        if r.tampil.keadaan.pos.distance(kam) > jauh(mutu) * skala.max(1.0) {
+            return None;
+        }
+        let (pelana, badan, kepala, selendang) = r.gerak.tunggangan();
+        Some(Tunggangan { pelana, badan, kepala, selendang, skala, lebar: LEBAR[r.badan], rahang: r.gerak.rahang(), daya: r.tampil.keadaan.daya })
+    }
+
+    /// Penunggang rinci sudah digambar: yang lama dikuncupkan ke genggamannya, tinggal pelana dan tali kekang.
+    pub fn pegang(&mut self, genggam: Option<Vec3>) {
+        let (Some(r), Some(p)) = (&mut self.pemain, genggam) else { return };
+        for i in r.gerak.tulang_penunggang() {
+            for (baris, x) in r.tulang[i * 3..i * 3 + 3].iter_mut().zip(p.to_array()) {
+                *baris = [0.0, 0.0, 0.0, x];
+            }
+        }
+    }
+
     pub fn ujung_sayap(&self) -> Option<[Vec3; 2]> {
         self.pemain.as_ref().map(|r| r.gerak.ujung_sayap())
     }
@@ -183,10 +223,10 @@ impl Naga {
     }
 
     /// Dunia ke peta bayangan: tegak lurus cahaya, jauh ke bawah supaya bayangan sampai ke tanah.
-    pub fn cahaya(pos: Vec3, arah: Vec3) -> Mat4 {
+    pub fn cahaya(pos: Vec3, arah: Vec3, cakup: f32, mundur: f32, dalam: f32) -> Mat4 {
         let atas = if arah.y.abs() > 0.95 { Vec3::X } else { Vec3::Y };
-        let lihat = glam::camera::rh::view::look_at_mat4(pos + arah * 40.0, pos, atas);
-        glam::camera::rh::proj::opengl::orthographic(-CAKUP, CAKUP, -CAKUP, CAKUP, 1.0, 440.0) * lihat
+        let lihat = glam::camera::rh::view::look_at_mat4(pos + arah * mundur, pos, atas);
+        glam::camera::rh::proj::opengl::orthographic(-cakup, cakup, -cakup, cakup, 1.0, dalam) * lihat
     }
 
     pub fn bayangkan(&self, gl: &Gl, ada: bool, hitung: &Hitung) {
@@ -218,7 +258,7 @@ impl Naga {
     }
 
     pub fn gambar(&self, gl: &Gl, a: &Adegan, mutu: Mutu, hitung: &Hitung) {
-        let jauh = if mutu == Mutu::Rendah { 26.0 } else { 60.0 };
+        let jauh = jauh(mutu);
         unsafe { gl.disable(glow::CULL_FACE) };
         let pemain = self.pemain.iter().map(|r| (r, true));
         for (r, tunggang) in pemain.chain(self.lain.iter().map(|r| (r, false))).filter(|(r, _)| r.tampil.hantu <= 0.0) {
@@ -250,7 +290,7 @@ impl Naga {
     }
 }
 
-fn kosong(gl: &Gl, unggah: impl FnOnce() -> Result<(), String>, bertingkat: bool) -> Result<glow::Texture, String> {
+pub fn kosong(gl: &Gl, unggah: impl FnOnce() -> Result<(), String>, bertingkat: bool) -> Result<glow::Texture, String> {
     unsafe {
         let t = gl.create_texture()?;
         gl.active_texture(glow::TEXTURE0 + A);

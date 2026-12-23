@@ -27,6 +27,28 @@ pub(crate) struct Bos {
     titik: [Vec3; 3],
     ketukan: u32,
     baru: bool,
+    /// Rekaman gerak yang sedang dimainkan dan porsinya.
+    aksi: [f32; 2],
+}
+
+impl Bos {
+    /// Ancang-ancang selesai tepat saat tandanya habis, lalu sisanya mengikuti lama serangan.
+    fn beraksi(&mut self, dt: f32) {
+        match self.serangan {
+            Some(s) => {
+                let (nomor, puncak) = if matches!(s, SeranganBos::Nyanyian | SeranganBos::Hisap | SeranganBos::Panggil) { (2.0, 0.36) } else { (1.0, 0.50) };
+                let porsi = if self.t < TANDA { puncak * self.t / TANDA } else { puncak + (1.0 - puncak) * (self.t - TANDA) / lama(s).max(1.1) };
+                self.aksi = [nomor, porsi.clamp(0.0, 1.0)];
+            }
+            None if self.aksi[0] > 0.0 => {
+                self.aksi[1] += dt / 2.4;
+                if self.aksi[1] >= 1.0 {
+                    self.aksi = [0.0; 2];
+                }
+            }
+            None => {}
+        }
+    }
 }
 
 fn lama(s: SeranganBos) -> f32 {
@@ -55,7 +77,7 @@ impl Dunia {
         }
         self.nomor += 1;
         self.musuh.push(Musuh { nomor: self.nomor, unsur: Some(d.unsur), pos, arah: Vec3::Z, nyawa: d.nyawa * skala, maks: d.nyawa * skala, serang: d.serang * skala, jari: d.jari, hidup: true, ..Musuh::default() });
-        self.bos = Some(Bos { id, nomor: self.nomor, babak: 0, level, arena: pos, urut: 0, t: -1.5, serangan: None, sasar: pos, arah: Vec3::Z, titik: [pos; 3], ketukan: 0, baru: true });
+        self.bos = Some(Bos { id, nomor: self.nomor, babak: 0, level, arena: pos, urut: 0, t: -1.5, serangan: None, sasar: pos, arah: Vec3::Z, titik: [pos; 3], ketukan: 0, baru: true, aksi: [2.0, 0.0] });
     }
 
     pub fn gerak_bos(&mut self, dt: f32, k: &KonteksTempur, keluar: &mut Keluaran) {
@@ -76,6 +98,7 @@ impl Dunia {
             b.serangan = None;
             b.t = -1.0;
             b.urut = 0;
+            b.aksi = [2.0, 0.0];
             self.peluru.clear();
             keluar.kejadian.push(KejadianTempur::BosBabak { bos: b.id, babak });
             bunyi(keluar, Bunyi::Gong, Some(m.pos), 1.0);
@@ -108,6 +131,7 @@ impl Dunia {
         m.lemah = b.serangan.is_none() && b.t > 0.0;
 
         b.t += dt;
+        b.beraksi(dt);
         let u = d.unsur;
         let s = m.serang;
         match b.serangan {
@@ -273,7 +297,7 @@ fn gambar_bos(b: &Bos, m: &Musuh, k: &KonteksTempur, keluar: &mut Keluaran) {
     let badan = [0.2 + r * 0.3, 0.16 + g * 0.3, 0.32 + bb * 0.3, 1.0];
     match d.wujud {
         WujudBos::Sosok(jenis) => {
-            keluar.gambar.push(Gambar::Sosok { jenis, pos: m.pos, putaran, skala: m.jari, fase: k.waktu, luka: m.luka, warna: badan, nyala: 0.4 + m.luka * 0.3 });
+            keluar.gambar.push(Gambar::Sosok { jenis, pos: m.pos, putaran, skala: m.jari, fase: k.waktu, luka: m.luka, warna: badan, nyala: 0.55 + m.luka * 0.3, aksi: b.aksi });
             keluar.gambar.push(Gambar::Mandala { motif: d.unsur as u8, pos: m.pos - m.arah * m.jari * 0.6, normal: m.arah, jari: m.jari * 1.5, putar: k.waktu * 0.3, buka: 1.0, warna: warna(d.unsur, 0.3) });
         }
         WujudBos::Naga(id) => {

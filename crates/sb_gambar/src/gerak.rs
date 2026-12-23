@@ -302,6 +302,22 @@ impl Gerak {
         }
     }
 
+    /// Pelana di dunia, condong badan, tolehan kepala, dan kibaran selendang, menurut `matriks` terakhir.
+    pub fn tunggangan(&self) -> (Mat4, Quat, Quat, [Quat; 6]) {
+        let n = &self.n;
+        let badan = self.putar[n.penunggang];
+        (self.global[n.penunggang] * Mat4::from_quat(badan.inverse()), badan, self.putar[n.kepala_penunggang], n.selendang.map(|i| self.putar[i]))
+    }
+
+    /// Nomor tulang milik penunggang di rangka naga.
+    pub fn tulang_penunggang(&self) -> impl Iterator<Item = usize> + '_ {
+        [self.n.penunggang, self.n.kepala_penunggang].into_iter().chain(self.n.selendang)
+    }
+
+    pub fn rahang(&self) -> f32 {
+        self.k.rahang
+    }
+
     /// Letak kedua ujung sayap di dunia, menurut `matriks` terakhir.
     pub fn ujung_sayap(&self) -> [Vec3; 2] {
         [0, 1].map(|s| {

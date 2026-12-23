@@ -297,7 +297,7 @@ impl Cerita {
                 }
                 selesai = j.maju >= detik;
                 let putaran = glam::Quat::from_rotation_y(j.sejak * 0.13 + 1.57);
-                g.taruh(j.gerak, Gambar::Sosok { jenis: Sosok::Topeng, pos: j.gerak, putaran, skala: 6.0, fase: j.sejak * 4.0, luka: 0.0, warna: [1.0; 4], nyala: 0.6 });
+                g.taruh(j.gerak, Gambar::Sosok { jenis: Sosok::Topeng, pos: j.gerak, putaran, skala: 6.0, fase: j.sejak * 4.0, luka: 0.0, warna: [1.0; 4], nyala: 0.6, aksi: [0.0; 2] });
                 info.pos = Some(j.gerak);
                 info.kemajuan = Some((j.maju as u16, detik.ceil() as u16));
                 teks
@@ -441,6 +441,19 @@ pub(super) fn gambar_gerbang(g: &mut Kanvas, titik: &[Vec3], ke: usize) {
 
 /// Orang yang menunggu dijemput: menghadap naga yang datang, badannya ikut bergoyang menahan rindu.
 fn penunggu(g: &mut Kanvas, siapa: &str, pos: Vec3, naga: Vec3, waktu: f32) {
+    let mut tokoh = |jenis: Sosok, tinggi: f32| {
+        let arah = naga - pos;
+        // yang dijemput mengangkat lentera, Nenek Wulan mengulurkan tangan begitu naganya dekat
+        let putaran_waktu = (waktu / 6.0).fract();
+        let aksi = if arah.length() < 45.0 && putaran_waktu < 0.8 { [1.0, putaran_waktu / 0.8] } else { [0.0; 2] };
+        g.taruh(pos, Gambar::Sosok { jenis, pos, putaran: glam::Quat::from_rotation_y(arah.x.atan2(arah.z)), skala: tinggi, fase: waktu, luka: 0.0, warna: [1.0; 4], nyala: 0.8, aksi });
+    };
+    match siapa {
+        "Nenek Wulan" => return tokoh(Sosok::Wulan, 3.2),
+        "Raka" => return tokoh(Sosok::Raka, 2.7),
+        "Semua yang menunggu" => tokoh(Sosok::Raka, 2.7),
+        _ => {}
+    }
     let mut tegak = |jenis: Benda, geser: Vec3, tinggi: f32, fase: f32| {
         let p = pos + geser;
         let arah = naga - p;
@@ -449,15 +462,12 @@ fn penunggu(g: &mut Kanvas, siapa: &str, pos: Vec3, naga: Vec3, waktu: f32) {
         g.taruh(p, Gambar::Benda { jenis, pos: p, putaran, skala: Vec3::splat(tinggi), warna: [1.0; 4], nyala: 0.8 });
     };
     match siapa {
-        "Nenek Wulan" => tegak(Benda::Wulan, Vec3::ZERO, 3.2, 0.0),
-        "Raka" => tegak(Benda::Raka, Vec3::ZERO, 2.7, 0.0),
         "Semua yang menunggu" => {
             for i in 0..11 {
                 let a = i as f32 * 2.4;
                 let r = 3.0 + (i as f32).sqrt() * 2.6;
                 tegak(Benda::Orang, Vec3::new(a.sin() * r, 0.0, a.cos() * r), 2.7 + (i % 3) as f32 * 0.25, a);
             }
-            tegak(Benda::Raka, Vec3::ZERO, 2.7, 0.0);
         }
         _ => tegak(Benda::Orang, Vec3::ZERO, 3.0, 0.0),
     }
