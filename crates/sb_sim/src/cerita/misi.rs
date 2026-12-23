@@ -314,14 +314,12 @@ impl Cerita {
                 teks
             }
             Tujuan::Jemput { teks, .. } => {
-                if jauh < j.jari {
-                    j.maju += dt;
-                } else {
-                    j.maju = 0.0;
-                }
                 // Berputar rendah cukup lama juga dihitung, kalau tanahnya tidak bisa didarati.
+                if jauh < 120.0 {
+                    j.maju += dt;
+                }
                 // mendarat di dekatnya sudah cukup, ia yang berlari menghampiri
-                selesai = (k.di_tanah && jauh < 100.0) || j.maju > 6.0;
+                selesai = (k.di_tanah && jauh < 100.0) || j.maju > 14.0;
                 g.benda(Benda::Orang, j.sasaran, 3.0, [1.0; 4], 0.2);
                 g.benda(Benda::Lentera, j.sasaran + Vec3::Y * 7.0, 2.0, EMAS, 1.0);
                 g.tiang(j.sasaran, j.jari);

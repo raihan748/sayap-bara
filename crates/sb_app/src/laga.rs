@@ -588,7 +588,7 @@ mod uji {
             let x = if datar < 60.0 && belok.abs() > 1.2 { 0.0 } else { (belok * 1.6).clamp(-1.0, 1.0) };
             let naik = (d.y.atan2(datar.max(20.0)) - self.naga.angguk) * 2.0 + if self.naga.tinggi < 12.0 { 0.8 } else { 0.0 };
             let di_tanah = self.naga.keadaan == sb_sim::Keadaan::DiTanah;
-            let m = Masukan { x, y: naik.clamp(-1.0, 1.0), kepak: di_tanah || naik > 0.3 || self.naga.laju < 26.0, rem: datar < 90.0 && self.naga.laju > 34.0, ..Default::default() };
+            let m = Masukan { x, y: naik.clamp(-1.0, 1.0), kepak: di_tanah || (self.naga.keadaan == sb_sim::Keadaan::Terbang && (naik > 0.3 || self.naga.laju < 26.0)), rem: datar < 90.0 && self.naga.laju > 34.0, ..Default::default() };
             let mut kejadian = vec![];
             let detik = self.t as u32;
             let baru = (self.t / DT) as u32 % 30 == 0;
@@ -631,6 +631,10 @@ mod uji {
             if n != lalu.0 {
                 println!("misi {n} selesai pada menit {:.1}", r.t / 60.0);
                 lalu = (n, r.t);
+            }
+            if (r.t * 30.0) as u32 % 600 == 0 && r.t < 400.0 {
+                let t = r.laga.cerita.tujuan();
+                println!("misi dbg {:.0} {:?} -> {:?} tinggi {:.0} laju {:.0} {:?} {}", r.t, r.naga.pos, t.pos, r.naga.tinggi, r.naga.laju, r.naga.keadaan, t.teks);
             }
             if r.t - lalu.1 > 1500.0 {
                 break;
