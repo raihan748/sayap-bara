@@ -4,10 +4,70 @@
 <meta charset="utf-8">
 <title>Sayap Bara</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Terbang bersama naga api di atas Kepulauan Arunika, langsung di browser.">
+<meta name="theme-color" content="#12263f">
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="preload" href="aset/grenze-gotisch-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="aset/gaya.css">
 </head>
-<body>
-<canvas id="kanvas"></canvas>
+<body data-layar="muat" data-alat="papan-ketik">
+<canvas id="kanvas" aria-label="Pulau Arunika dilihat dari belakang naga"></canvas>
+
+<div id="papan">
+  <p class="angka"><b id="laju">0</b> km/jam</p>
+  <div id="tenaga" class="kain" role="img" aria-label="Tenaga sayap"><i></i></div>
+  <p class="angka"><b id="tinggi">0</b> m</p>
+</div>
+<p id="petunjuk" role="status"></p>
+<p id="warta" role="status"></p>
+
+<div id="sentuh" aria-hidden="true">
+  <div id="tongkat"><i></i></div>
+  <div class="tombol" data-tombol="kepak"><svg viewBox="0 0 24 24"><path d="M12 19c-1-5-4-8-10-9 3-3 7-3 10 1 3-4 7-4 10-1-6 1-9 4-10 9Z"/></svg><span>Kepak</span></div>
+  <div class="tombol" data-tombol="tukik"><svg viewBox="0 0 24 24"><path d="M12 21 7 12 3 4l7 5h4l7-5-4 8-5 9Z"/></svg><span>Tukik</span></div>
+  <div class="tombol" data-tombol="putar"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.4 5l2.6 1A5.2 5.2 0 1 0 12 6.8V10L6.6 5.4 12 1v3Z"/></svg><span>Putar</span></div>
+  <div class="tombol" data-tombol="darat"><svg viewBox="0 0 24 24"><path d="M3 19h18v2.400H3V19Z"/><path class="panah" d="m12 17-6-7h4V3h4v7h4l-6 7Z"/></svg><span class="di-udara">Mendarat</span><span class="di-bumi">Terbang</span></div>
+</div>
+
+<main id="muka">
+  <div class="judul">
+    <h1>Sayap Bara</h1>
+    <div class="kain muat" role="progressbar" aria-label="Memuat permainan" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <p id="kabar" role="status">Mengunduh Pulau Arunika</p>
+    <button id="terbang" type="button">Terbang</button>
+    <button id="ulang" type="button" hidden>Muat ulang</button>
+  </div>
+  <section class="kendali" aria-label="Kendali">
+    <dl class="papan-ketik">
+      <div><dt>W A S D</dt><dd>mengemudi</dd></div>
+      <div><dt>Spasi</dt><dd>mengepak, naik</dd></div>
+      <div><dt>Shift</dt><dd>menukik</dd></div>
+      <div><dt>E</dt><dd>mendarat, lepas landas</dd></div>
+      <div><dt>Q</dt><dd>berguling</dd></div>
+      <div><dt>X</dt><dd>mengerem</dd></div>
+      <div><dt>Klik kanan</dt><dd>tahan untuk kemudi mouse</dd></div>
+      <div><dt>Klik kiri</dt><dd>geser untuk melihat sekeliling</dd></div>
+      <div><dt>C</dt><dd>lihat ke belakang</dd></div>
+      <div><dt>Esc</dt><dd>jeda</dd></div>
+    </dl>
+    <dl class="sentuh">
+      <div><dt>Jempol kiri</dt><dd>mengemudi</dd></div>
+      <div><dt>Tombol kanan</dt><dd>kepak, tukik, putar, mendarat</dd></div>
+      <div><dt>Geser di kanan</dt><dd>melihat sekeliling</dd></div>
+    </dl>
+    <dl class="gamepad">
+      <div><dt>Stik kiri</dt><dd>mengemudi</dd></div>
+      <div><dt>Stik kanan</dt><dd>melihat sekeliling</dd></div>
+      <div><dt>A</dt><dd>mengepak, naik</dd></div>
+      <div><dt>B</dt><dd>menukik</dd></div>
+      <div><dt>X</dt><dd>mendarat, lepas landas</dd></div>
+      <div><dt>RB</dt><dd>berguling</dd></div>
+      <div><dt>LT</dt><dd>mengerem</dd></div>
+      <div><dt>Start</dt><dd>jeda</dd></div>
+    </dl>
+  </section>
+</main>
+<noscript><p class="tanpa-js">Permainan ini memerlukan JavaScript. Nyalakan JavaScript, lalu muat ulang halaman.</p></noscript>
 <script type="module" src="aset/mulai.js"></script>
 </body>
 </html>

@@ -1,83 +1,14 @@
-//! Titik masuk browser.
+//! Titik masuk browser. Logika kendali dan kelancaran tidak menyentuh browser supaya bisa diuji di mana saja.
+#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+mod irama;
+mod kendali;
+mod pemandu;
+
+#[cfg(target_arch = "wasm32")]
+mod dengar;
+#[cfg(target_arch = "wasm32")]
+mod jembatan;
+#[cfg(target_arch = "wasm32")]
+mod papan;
+#[cfg(target_arch = "wasm32")]
 mod permainan;
-
-use permainan::Permainan;
-use std::cell::RefCell;
-use wasm_bindgen::prelude::*;
-
-thread_local! {
-    static MAIN: RefCell<Option<Permainan>> = const { RefCell::new(None) };
-}
-
-/// Dipanggil `web/mulai.js` setelah modul termuat.
-#[wasm_bindgen]
-pub fn mulai() -> Result<(), JsValue> {
-    let p = Permainan::baru()?;
-    MAIN.with(|m| *m.borrow_mut() = Some(p));
-    putar();
-    Ok(())
-}
-
-fn putar() {
-    let f = Closure::once_into_js(|t: f64| {
-        let lanjut = MAIN.with(|m| m.borrow_mut().as_mut().is_some_and(|p| p.bingkai(t)));
-        if lanjut {
-            putar();
-        }
-    });
-    if let Some(w) = web_sys::window() {
-        let _ = w.request_animation_frame(f.unchecked_ref());
-    }
-}
-
-fn dengan<T>(f: impl FnOnce(&mut Permainan) -> Result<T, String>) -> Result<T, JsValue> {
-    MAIN.with(|m| m.borrow_mut().as_mut().ok_or_else(|| "belum siap".to_string()).and_then(f)).map_err(Into::into)
-}
-
-#[wasm_bindgen]
-pub fn pasang_model(nama: &str, isi: &[u8]) -> Result<(), JsValue> {
-    dengan(|p| p.pasang_model(nama, isi))
-}
-
-#[wasm_bindgen]
-pub fn pasang_gambar(nama: &str, gambar: &web_sys::ImageBitmap) -> Result<(), JsValue> {
-    dengan(|p| p.pasang_gambar(nama, gambar))
-}
-
-/// Mengukur satu adegan dengan menunggu GPU selesai di tiap bingkai. Jawabannya JSON.
-#[wasm_bindgen]
-pub fn sb_ukur(adegan: &str, mutu: u32, w: u32, h: u32, banyak: u32) -> String {
-    MAIN.with(|m| match m.borrow_mut().as_mut() {
-        Some(p) => p.ukur(adegan, mutu, w, h, banyak).unwrap_or_else(|e| format!("{{\"galat\":{e:?}}}")),
-        None => "{\"galat\":\"belum siap\"}".into(),
-    })
-}
-
-/// Melewati bagian gambar tertentu, untuk mencari yang mahal.
-#[wasm_bindgen]
-pub fn sb_lewati(bagian: u32) {
-    MAIN.with(|m| {
-        if let Some(p) = m.borrow_mut().as_mut() {
-            p.lewati(bagian);
-        }
-    });
-}
-
-/// Isi meter pamungkas untuk adegan uji, 0..1.
-#[wasm_bindgen]
-pub fn sb_daya(isi: f32) {
-    MAIN.with(|m| {
-        if let Some(p) = m.borrow_mut().as_mut() {
-            p.daya = isi.clamp(0.0, 1.0);
-        }
-    });
-}
-
-/// Menyiapkan satu adegan diam pada jam tertentu lalu menggambarnya sekali.
-#[wasm_bindgen]
-pub fn sb_potret(adegan: &str, jam: f32) -> String {
-    MAIN.with(|m| match m.borrow_mut().as_mut() {
-        Some(p) => p.potret(adegan, jam).err().unwrap_or_default(),
-        None => "belum siap".into(),
-    })
-}

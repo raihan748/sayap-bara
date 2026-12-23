@@ -14,7 +14,7 @@ pub mod unsur;
 
 pub use acak::{Acak, hash2};
 pub use derau::Derau;
-pub use kejadian::Kejadian;
+pub use kejadian::{AlasanDarat, Kejadian};
 pub use masukan::Masukan;
 pub use medan::{ArusNaik, Batas, Halangan, Lantai, Medan};
 pub use naga::{KeadaanNaga, PoseNaga, SifatNaga};

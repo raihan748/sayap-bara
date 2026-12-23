@@ -42,17 +42,19 @@ for (const f of readdirSync(jadi)) { const i = f.lastIndexOf('.'), isi = readFil
 const js = readFileSync(join(akar, 'web/mulai.js'), 'utf8').replace('./sb.js', './' + fSb).replace('/*ASET*/{}', JSON.stringify(daftar)).replace('/*WASM*/[]', JSON.stringify([fWasm, wasm.length]));
 const fJs = tulis('mulai', 'js', Buffer.from(js));
 
+let html = readFileSync(join(akar, 'web/index.html'), 'utf8');
 let css = readFileSync(join(akar, 'web/gaya.css'), 'utf8');
 for (const [paket, berkas] of [
   ['barlow-semi-condensed', 'barlow-semi-condensed-latin-600-normal.woff2'],
   ['barlow-semi-condensed', 'barlow-semi-condensed-latin-700-normal.woff2'],
   ['grenze-gotisch', 'grenze-gotisch-latin-800-normal.woff2'],
 ]) {
-  if (!css.includes(berkas)) continue;
-  css = css.replaceAll(berkas, tulis(berkas.replace('.woff2', ''), 'woff2', readFileSync(join(alat, 'node_modules/@fontsource', paket, 'files', berkas))));
+  const nama = tulis(berkas.replace('.woff2', ''), 'woff2', readFileSync(join(alat, 'node_modules/@fontsource', paket, 'files', berkas)));
+  css = css.replaceAll(berkas, nama);
+  html = html.replaceAll(berkas, nama);
 }
 const fCss = tulis('gaya', 'css', Buffer.from(css));
-const html = readFileSync(join(akar, 'web/index.html'), 'utf8').replaceAll('aset/gaya.css', `aset/${fCss}`).replaceAll('aset/mulai.js', `aset/${fJs}`).replaceAll('aset/sb.wasm', `aset/${fWasm}`);
+html = html.replaceAll('aset/gaya.css', `aset/${fCss}`).replaceAll('aset/mulai.js', `aset/${fJs}`).replaceAll('aset/sb.wasm', `aset/${fWasm}`);
 writeFileSync(join(dist, 'index.html'), html);
 for (const n of ['manifest.webmanifest', 'ikon.svg', 'LISENSI-HURUF.txt']) if (existsSync(join(akar, 'web', n))) cpSync(join(akar, 'web', n), join(dist, n));
 

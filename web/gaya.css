@@ -1,1 +1,108 @@
-html,body{margin:0;height:100%}#kanvas{width:100%;height:100%;display:block}
+/* Warna diambil dari pewarna batik: nila wedel, soga, kunyit, gading. */
+@font-face{font-family:Judul;src:url(grenze-gotisch-latin-800-normal.woff2) format('woff2');font-weight:800;font-display:block}
+@font-face{font-family:Papan;src:url(barlow-semi-condensed-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:Papan;src:url(barlow-semi-condensed-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+:root{
+  --wedel:#12263f;--nila:#22456b;--soga:#5a2a12;--gading:#f7e6c4;--kunyit:#f4b23c;--bara:#e8501c;
+  --unduh:0;--bangun:0;
+  --tepi:max(20px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+  --bawah:env(safe-area-inset-bottom,0px);--atas:env(safe-area-inset-top,0px);
+  /* bilah parang: lekuk S miring dengan mlinjon di sela-selanya */
+  --parang:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 40' preserveAspectRatio='none'%3E%3Cpath d='M-4 40C4 31-2 25 7 16 13 10 18 9 19 0h11C28 11 22 13 17 20c-5 7-2 13-10 20ZM26 40c8-9 2-15 11-24v24Z'/%3E%3Cpath d='m16.500 34 3.500-6 3.500 6-3.500 6ZM5 6l3-6 3 6-3 6Z'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--wedel)}
+body{font:600 17px/1.35 Papan,'Arial Narrow',sans-serif;color:var(--gading);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#kanvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+[hidden]{display:none!important}
+
+/* sehelai kain parang yang terbakar sampai batas --isi */
+.kain{--isi:1;--ubin:26px 32px;position:relative;height:40px;overflow:hidden;background:var(--nila);clip-path:polygon(0 0,100% 0,calc(100% - 7px) 50%,100% 100%,0 100%,7px 50%)}
+.kain::before,.kain i{content:'';position:absolute;inset:0}
+.kain::before,.kain i::before{-webkit-mask:var(--parang) 0 50%/var(--ubin) repeat-x;mask:var(--parang) 0 50%/var(--ubin) repeat-x}
+.kain::before{background:var(--wedel)}
+.kain i{background:var(--soga);clip-path:inset(0 calc(100% - var(--isi)*100%) 0 0)}
+.kain i::before{content:'';position:absolute;inset:0;background:var(--kunyit)}
+.kain i::after{content:'';position:absolute;inset:0;left:calc(var(--isi)*100% - 34px);width:34px;background:linear-gradient(90deg,transparent,var(--bara) 60%,#ffe9b0);opacity:.95}
+
+/* ---- judul dan layar muat */
+#muka{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:space-between;gap:32px 56px;padding:calc(24px + var(--atas)) calc(var(--tepi) + 2vw) calc(max(28px,6vh) + var(--bawah));transition:background-color .9s}
+[data-layar=muat] #muka{background-color:var(--wedel)}
+[data-layar=judul] #muka{background-color:transparent}
+[data-layar=jeda] #muka{background-color:rgb(18 38 63/.62)}
+[data-layar=terbang] #muka{display:none}
+#muka::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgb(18 38 63/.88),rgb(18 38 63/.42) 34%,transparent 62%)}
+.judul{width:min(560px,100%);flex:0 1 560px}
+h1{font:800 clamp(64px,13vmin,136px)/.82 Judul,Georgia,serif;letter-spacing:-.012em;margin:0 0 .24em -.04em;color:var(--gading);text-shadow:0 2px 24px rgb(18 38 63/.55)}
+.muat{--isi:calc(var(--unduh)*.7 + var(--bangun)*.3)}
+#kabar{margin-top:12px;min-height:1.4em;max-width:46ch}
+[data-layar=judul] .muat,[data-layar=jeda] .muat,[data-layar=judul] #kabar,[data-layar=jeda] #kabar{display:none}
+[data-layar=muat] #terbang,[data-layar=muat] .kendali{display:none}
+.gagal .muat{display:none}
+button{font:700 24px/1 Papan,'Arial Narrow',sans-serif;color:var(--wedel);background:var(--kunyit);border:0;padding:17px 40px 18px;min-height:56px;cursor:pointer;touch-action:manipulation;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%,10px 50%)}
+button:hover{background:#ffc85e}
+button:active{background:var(--gading)}
+button:focus-visible{background:var(--gading);box-shadow:inset 0 -5px var(--bara)}
+#ulang{margin-top:20px}
+.kendali{flex:0 1 430px}
+.kendali dl{display:none;gap:5px 28px}
+[data-alat=papan-ketik] dl.papan-ketik,[data-alat=sentuh] dl.sentuh,[data-alat=gamepad] dl.gamepad{display:grid}
+.kendali dl>div{display:grid;grid-template-columns:104px 1fr;gap:14px;align-items:baseline}
+dt{font-weight:700;color:var(--kunyit);text-align:right}
+dd{margin:0;text-shadow:0 1px 6px var(--wedel)}
+
+/* ---- saat terbang */
+#papan,#petunjuk,#warta,#sentuh{position:fixed;pointer-events:none;display:none}
+[data-layar=terbang] :is(#papan,#petunjuk,#warta){display:flex}
+#papan{left:50%;bottom:calc(20px + var(--bawah));translate:-50%;align-items:center;gap:14px}
+#papan .kain{--ubin:14px 17px;width:clamp(120px,20vw,238px);height:22px}
+#tenaga.lelah i{filter:saturate(.35) brightness(.8)}
+.angka{width:104px;white-space:nowrap;text-shadow:0 1px 3px rgb(18 38 63/.9),0 0 12px rgb(18 38 63/.55);font-variant-numeric:tabular-nums}
+.angka:first-child{text-align:right}
+.angka b{font-size:30px;font-weight:700;line-height:1}
+#petunjuk,#warta{left:50%;translate:-50%;width:max-content;max-width:min(560px,calc(100vw - 32px));justify-content:center;text-align:center;text-wrap:balance}
+#petunjuk{bottom:calc(76px + var(--bawah));font-size:21px;text-shadow:0 1px 3px rgb(18 38 63/.95),0 0 16px rgb(18 38 63/.7)}
+#warta{top:calc(18% + var(--atas));padding:11px 26px 12px;font-size:19px;background:rgb(18 38 63/.86);clip-path:polygon(0 0,100% 0,calc(100% - 8px) 50%,100% 100%,0 100%,8px 50%);opacity:0;transition:opacity .25s}
+#warta.ada{opacity:1}
+
+/* ---- sentuh: letak tombol dibaca dari sini oleh kendali */
+[data-layar=terbang][data-alat=sentuh] #sentuh{display:block;inset:0}
+#tongkat{--geser:0px,0px;position:absolute;left:calc(var(--tepi) + 72px);top:calc(100% - 92px - var(--bawah));width:116px;height:116px;margin:-58px;border-radius:50%;background:rgb(18 38 63/.3);border:2px solid rgb(247 230 196/.55)}
+#tongkat i{position:absolute;inset:31px;border-radius:50%;background:var(--gading);opacity:.88;transform:translate(var(--geser))}
+.tombol{position:absolute;display:grid;place-content:center;justify-items:center;border-radius:50%;background:rgb(18 38 63/.5);border:2px solid rgb(247 230 196/.55);font-size:13px;line-height:1.05}
+.tombol svg{width:44%;min-width:22px;fill:currentColor}
+.tombol.ditekan{background:var(--kunyit);border-color:var(--kunyit);color:var(--wedel)}
+[data-tombol=kepak]{width:96px;height:96px;right:var(--tepi);bottom:calc(20px + var(--bawah));font-size:15px}
+[data-tombol=tukik]{width:74px;height:74px;right:calc(var(--tepi) + 108px);bottom:calc(16px + var(--bawah))}
+[data-tombol=putar]{width:62px;height:62px;right:calc(var(--tepi) + 92px);bottom:calc(104px + var(--bawah))}
+[data-tombol=darat]{width:66px;height:66px;right:calc(var(--tepi) + 8px);bottom:calc(130px + var(--bawah));font-size:12px}
+.di-bumi,.di-tanah .di-udara{display:none}
+.di-tanah .di-bumi{display:inline}
+.panah{transform-box:fill-box;transform-origin:center}.di-tanah .panah{transform:scaleY(-1)}
+
+/* layar sentuh: angka pindah ke atas supaya jempol tidak menutupinya */
+[data-alat=sentuh] #papan{bottom:auto;top:calc(10px + var(--atas))}
+[data-alat=sentuh] #petunjuk{bottom:auto;top:calc(56px + var(--atas))}
+[data-alat=sentuh] #warta{top:calc(96px + var(--atas))}
+@media (min-width:1080px) and (min-height:481px){
+  .kendali{flex:0 1 610px}
+  .kendali dl.papan-ketik{grid-auto-flow:column;grid-template-rows:repeat(5,auto)}
+  .kendali dl>div{grid-template-columns:84px 1fr}
+}
+@media (max-width:820px){
+  #muka{flex-direction:column;align-items:stretch;justify-content:flex-end;gap:24px}
+  .judul,.kendali{flex:none;width:100%}
+  .kendali{order:-1}
+  .kendali dl>div{grid-template-columns:96px 1fr}
+  .angka{width:82px;font-size:15px}.angka b{font-size:25px}
+  #papan{gap:10px}
+}
+@media (max-height:480px){
+  #muka{flex-direction:row;align-items:flex-end;gap:28px;padding-bottom:calc(18px + var(--bawah))}
+  .judul{width:auto;flex:1 1 0}.kendali{order:0;flex:1 1 0;font-size:15px}
+  .kendali dl{gap:2px}
+  h1{font-size:64px}
+  button{font-size:21px;min-height:48px;padding:13px 34px}
+}
+@media (prefers-reduced-motion:reduce){#muka,#warta{transition:none}}
+.tanpa-js{position:fixed;inset:auto 24px 24px;z-index:2;background:var(--wedel)}
