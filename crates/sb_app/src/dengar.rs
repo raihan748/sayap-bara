@@ -72,7 +72,11 @@ pub fn pasang(w: &Window, kanvas: &web_sys::HtmlCanvasElement) -> Result<(), JsV
     }
     pada(kanvas, "contextmenu", |e: web_sys::Event| e.prevent_default())?;
     pada(w, "blur", |_: web_sys::Event| dengan(Kendali::bersihkan))?;
-    pada(&d, "visibilitychange", |_: web_sys::Event| dengan(Kendali::bersihkan))?;
+    pada(&d, "visibilitychange", |_: web_sys::Event| {
+        dengan(Kendali::bersihkan);
+        crate::jembatan::simpan_sekarang();
+    })?;
+    pada(w, "pagehide", |_: web_sys::Event| crate::jembatan::simpan_sekarang())?;
     pada(w, "gamepadconnected", |_: web_sys::Event| ADA_GAMEPAD.set(true))?;
     pada(w, "gamepaddisconnected", |_: web_sys::Event| {
         ADA_GAMEPAD.set(false);

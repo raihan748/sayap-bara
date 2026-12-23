@@ -17,6 +17,15 @@ pub fn mulai() -> Result<(), JsValue> {
     Ok(())
 }
 
+/// Tulis simpanan saat halaman disembunyikan atau ditutup.
+pub(crate) fn simpan_sekarang() {
+    MAIN.with(|m| {
+        if let Ok(mut m) = m.try_borrow_mut() && let Some(p) = m.as_mut() {
+            p.simpan();
+        }
+    });
+}
+
 fn putar() {
     let f = Closure::once_into_js(|t: f64| {
         let lanjut = MAIN.with(|m| m.borrow_mut().as_mut().is_some_and(|p| p.bingkai(t)));
