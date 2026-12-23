@@ -1,4 +1,4 @@
-uniform sampler2D uNormal, uA, uDerau; uniform vec4 uJejak;
+uniform sampler2D uNormal, uA; uniform vec4 uJejak;
 in vec3 vW; out vec4 oC;
 const vec3 DASAR[7]=vec3[7](vec3(0.020,0.255,0.430),vec3(0.050,0.230,0.330),vec3(0.000,0.330,0.420),vec3(0.035,0.150,0.320),vec3(0.035,0.040,0.055),vec3(0.0),vec3(0.055,0.025,0.150));
 const vec3 DANGKAL[7]=vec3[7](vec3(0.150,0.700,0.640),vec3(0.260,0.640,0.520),vec3(0.080,0.850,0.720),vec3(0.400,0.680,0.800),vec3(0.180,0.120,0.100),vec3(0.0),vec3(0.280,0.160,0.520));
