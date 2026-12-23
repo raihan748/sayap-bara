@@ -104,6 +104,18 @@ impl Penerbang {
         p
     }
 
+    /// Sedang berguling, peluru lewat begitu saja.
+    pub fn berguling(&self) -> bool {
+        self.putar > 0.0
+    }
+
+    /// Naga lain masuk di tempat yang sama; porsi tenaganya terbawa.
+    pub fn ganti_sifat(&mut self, sifat: SifatNaga) {
+        let k = self.stamina / self.stamina_maks().max(1.0);
+        self.sifat = sifat;
+        self.stamina = self.stamina_maks() * k;
+    }
+
     pub fn stamina_maks(&self) -> f32 {
         100.0 * self.sifat.stamina
     }

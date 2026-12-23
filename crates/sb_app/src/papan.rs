@@ -86,6 +86,19 @@ impl Papan {
         }
     }
 
+    /// Tulisan di layar muat.
+    pub fn kabar(&self, isi: &str) {
+        if let Some(e) = self.badan.owner_document().and_then(|d| d.get_element_by_id("kabar")) {
+            e.set_text_content(Some(isi));
+        }
+    }
+
+    pub fn setelan(&self, s: &sb_kontrak::simpan::Setelan) {
+        for (nama, on) in [("teks-besar", s.teks_besar), ("pola-unsur", s.pola_unsur), ("kurangi-kilat", s.kurangi_kilat)] {
+            let _ = self.badan.class_list().toggle_with_force(nama, on);
+        }
+    }
+
     pub fn bangun(&self, kemajuan: f32) {
         let _ = self.badan.style().set_property("--bangun", &format!("{kemajuan:.3}"));
     }

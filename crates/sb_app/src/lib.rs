@@ -2,6 +2,7 @@
 #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod irama;
 mod kendali;
+mod laga;
 mod pemandu;
 mod pembuka;
 
