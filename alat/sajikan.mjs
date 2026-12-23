@@ -1,6 +1,7 @@
 // Menyajikan dist/ di komputer sendiri, dengan kompresi dan aturan keamanan dari vercel.json yang sama.
+// Dengan --potret, halaman boleh menitipkan lembar potret naga lewat POST /potret; disimpan ke web/naga.webp.
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
@@ -14,7 +15,13 @@ const aturan = p => {
   return h;
 };
 const port = Number(process.env.PORT || 8124);
+const potret = process.argv.includes('--potret');
 createServer((q, r) => {
+  if (potret && q.method === 'POST' && q.url === '/potret') {
+    const isi = [];
+    q.on('data', b => isi.push(b)).on('end', () => { writeFileSync(join(dirname(dist), 'web/naga.webp'), Buffer.concat(isi)); r.writeHead(204).end(); });
+    return;
+  }
   let p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/^[\\/]+/, '');
   if (!p || p === '.') p = 'index.html';
   try {

@@ -64,6 +64,7 @@ for (const [paket, berkas] of [
   css = css.replaceAll(berkas, nama);
   html = html.replaceAll(berkas, nama);
 }
+css = css.replaceAll('aset/naga.webp', tulis('naga', 'webp', readFileSync(join(akar, 'web/naga.webp'))));
 const fCss = tulis('gaya', 'css', Buffer.from(css));
 html = html.replaceAll('aset/gaya.css', `aset/${fCss}`).replaceAll('aset/mulai.js', `aset/${fJs}`).replaceAll('aset/sb.wasm', `aset/${fWasm}`);
 writeFileSync(join(dist, 'index.html'), html);

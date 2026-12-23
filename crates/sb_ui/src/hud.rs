@@ -1,5 +1,5 @@
 //! Papan tempur: nilai dibandingkan dulu, sehingga DOM hanya disentuh saat berubah.
-use crate::rupa::{bentuk_unsur, esc, lambang, nama_unsur, warna_unsur};
+use crate::rupa::{bentuk_unsur, esc, lambang, nama_unsur, wajah, warna_unsur};
 use sb_kontrak::ui::HudData;
 use std::collections::HashMap;
 
@@ -115,16 +115,15 @@ impl Hud {
             c.tampak(id, n.is_some());
             let Some(n) = n else { continue };
             let d = sb_isi::naga(n.id);
-            let awal: String = d.nama.chars().take(1).collect();
             c.html(
                 rupa,
                 format!(
-                    r#"<svg viewBox="0 0 24 24" role="img" aria-label="{}, {}"><path fill="{}" d="{}"/></svg><b>{}</b>"#,
+                    r#"{}<svg viewBox="0 0 24 24" role="img" aria-label="{}, {}"><path fill="{}" d="{}"/></svg>"#,
+                    wajah(n.id),
                     esc(d.nama),
                     nama_unsur(d.unsur),
                     warna_unsur(d.unsur),
-                    bentuk_unsur(d.unsur),
-                    esc(&awal)
+                    bentuk_unsur(d.unsur)
                 ),
             );
             c.gaya(nyawa, "width", format!("{}%", persen(n.nyawa)));

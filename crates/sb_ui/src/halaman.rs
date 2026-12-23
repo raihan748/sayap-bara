@@ -1,6 +1,6 @@
 //! Menu sebagai HTML murni, tanpa browser.
 use crate::aksi::tulis_aksi;
-use crate::rupa::{esc, lambang, nama_unsur};
+use crate::rupa::{esc, lambang, nama_unsur, wajah};
 use sb_isi::aturan::*;
 use sb_isi::{BANGUNAN, KARTU, MISI, MUSUH, NAGA, PULAU, PUSAKA, ULTI};
 use sb_kontrak::Simpanan;
@@ -34,13 +34,9 @@ fn kisi(isi: String) -> String {
     format!(r#"<div class="ui-kisi">{isi}</div>"#)
 }
 
-/// Rupa naga: warna sisik, selaput, dan motif yang menyala, dengan lambang unsurnya.
-fn rupa(d: &DataNaga) -> String {
-    let [a, b, c] = d.warna.map(|w| w & 0xff_ffff);
-    format!(
-        r##"<span class="ui-rupa"><svg viewBox="0 0 64 48" aria-hidden="true"><path fill="#{b:06x}" d="M30 26 2 6q14 2 20 8 2-8 8-10 0 12 6 20ZM40 26 62 6Q52 8 48 14q-4-6-10-8 2 10-2 18Z"/><path fill="#{a:06x}" d="M22 34q6-12 18-10l8-10 10 4-9 3-5 12q-6 10-20 8L6 46q6-8 16-12Z"/><path fill="none" stroke="#{c:06x}" stroke-width="2" d="M24 36q4-6 8 0t8-4M10 10l14 10M56 10 44 20"/></svg>{}</span>"##,
-        lambang(d.unsur)
-    )
+/// Potret naga dari lembar `naga.webp` (6 x 4, urut nomor naga), dengan lambang unsurnya.
+fn rupa(id: u8) -> String {
+    format!(r#"<span class="ui-rupa">{}{}</span>"#, wajah(id), lambang(sb_isi::naga(id).unsur))
 }
 fn nama_naga(id: u8) -> String {
     esc(sb_isi::naga(id).nama)
@@ -71,7 +67,7 @@ fn peta(s: &Simpanan) -> String {
             if !buka { Some("Terkunci, lanjutkan cerita dulu".into()) } else { (i == s.pulau).then(|| "Kamu sedang di sini".into()) },
         );
         let badan = format!(
-            r#"<p>{} {}, level {}</p><p>Cerita {selesai}/{cerita}</p>{}<ul class="ui-rinci">{rinci}</ul>{pergi}"#,
+            r#"<p>{} {} Level {}.</p><p>Cerita {selesai}/{cerita}</p>{}<ul class="ui-rinci">{rinci}</ul>{pergi}"#,
             lambang(p.unsur),
             esc(p.kalimat),
             p.level,
@@ -114,7 +110,7 @@ fn formasi(s: &Simpanan) -> String {
             let badan = match f {
                 Some(id) => format!(
                     "{}<p>{}</p>{}{}",
-                    rupa(sb_isi::naga(*id)),
+                    rupa(*id),
                     nama_naga(*id),
                     tombol(AksiUi::Buka(LayarUi::Kandang(*id)), "Lihat naga"),
                     boleh(AksiUi::PilihNaga { slot: i as u8, id: None }, "Kosongkan", (terisi <= 1).then(|| "Butuh minimal satu naga".into()))
@@ -137,7 +133,7 @@ fn formasi(s: &Simpanan) -> String {
                 .collect();
             let badan = format!(
                 r#"{}<p>{}, level {}</p><div class="ui-baris">{pasang}</div>{}"#,
-                rupa(d),
+                rupa(n.id),
                 esc(d.peran),
                 n.level,
                 tombol(AksiUi::Buka(LayarUi::Kandang(n.id)), "Lihat naga")
@@ -202,7 +198,7 @@ fn kandang(s: &Simpanan, id: u8) -> String {
         .collect();
     let diri = format!(
         "{}<p>{} {}, {}</p><p>{}</p><p>Level {}, {} XP, {}</p>",
-        rupa(d),
+        rupa(id),
         lambang(d.unsur),
         nama_unsur(d.unsur),
         esc(d.peran),
@@ -328,7 +324,7 @@ fn album(s: &Simpanan) -> String {
         .enumerate()
         .map(|(i, d)| {
             let punya = s.punya(i as u8).is_some();
-            let isi = if punya { rupa(d) + &tombol(AksiUi::Buka(LayarUi::Kandang(i as u8)), "Lihat naga") } else { rupa(d) + &format!("<p>{}</p>", cara_dapat(d.dapat)) };
+            let isi = if punya { rupa(i as u8) + &tombol(AksiUi::Buka(LayarUi::Kandang(i as u8)), "Lihat naga") } else { rupa(i as u8) + &format!("<p>{}</p>", cara_dapat(d.dapat)) };
             halaman_album(punya, d.nama, isi)
         })
         .collect();
@@ -411,7 +407,7 @@ fn hasil(h: &HasilUi) -> String {
     let baris: String = h.baris.iter().map(|(k, v)| format!("<li><span>{}</span> <b>{}</b></li>", esc(k), esc(v))).collect();
     let naga = h.naga_baru.map_or(String::new(), |id| {
         let d = sb_isi::naga(id);
-        format!(r#"<div class="ui-baru">{}<p>Naga baru: {}</p></div>"#, rupa(d), esc(d.nama))
+        format!(r#"<div class="ui-baru">{}<p>Naga baru: {}</p></div>"#, rupa(id), esc(d.nama))
     });
     let aksi = if h.gagal { tombol(AksiUi::UlangiMisi, "Coba lagi") + &tombol(AksiUi::Tutup, "Terbang bebas") } else { tombol(AksiUi::Tutup, "Lanjut terbang") };
     format!(

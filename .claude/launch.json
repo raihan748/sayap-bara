@@ -2,6 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "referensi", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8123", "--bind", "127.0.0.1"], "port": 8123 },
-    { "name": "permainan", "runtimeExecutable": "node", "runtimeArgs": ["alat/sajikan.mjs"], "port": 8124 }
+    { "name": "permainan", "runtimeExecutable": "node", "runtimeArgs": ["alat/sajikan.mjs", "--potret"], "port": 8124 }
   ]
 }

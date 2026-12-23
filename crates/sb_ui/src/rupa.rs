@@ -25,6 +25,11 @@ pub fn bentuk_unsur(u: Unsur) -> &'static str {
     ][u as usize]
 }
 
+/// Satu petak dari lembar potret naga.
+pub fn wajah(id: u8) -> String {
+    format!(r#"<i class="ui-wajah" style="--k:{};--b:{}"></i>"#, id % 6, id / 6 % 4)
+}
+
 pub fn lambang(u: Unsur) -> String {
     let n = nama_unsur(u);
     format!(r#"<svg class="ui-lambang" viewBox="0 0 24 24" role="img" aria-label="{n}"><path fill="{}" d="{}"/></svg>"#, warna_unsur(u), bentuk_unsur(u))
