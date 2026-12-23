@@ -129,6 +129,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb_dunia"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "sb_kontrak",
+]
+
+[[package]]
 name = "sb_kontrak"
 version = "0.1.0"
 dependencies = [

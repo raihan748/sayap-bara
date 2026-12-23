@@ -6,6 +6,7 @@ pub mod derau;
 pub mod hitung;
 pub mod kejadian;
 pub mod masukan;
+pub mod matahari;
 pub mod medan;
 pub mod naga;
 pub mod ulti;
