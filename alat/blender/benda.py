@@ -143,18 +143,18 @@ def telur(R):
 
 def gerbang(R):
     """Cincin berjari-jari 1 menghadap +z, titik asal di tengah."""
-    R.cincin((0, 0, 0), 1.0, .085, BATU_, 32, 6, BATU, licin=False)
-    R.cincin((0, 0, .08), 1.0, .025, MATA, 32, 3, pijar=1.0)
-    R.cincin((0, 0, -.08), 1.0, .025, MATA, 32, 3, pijar=1.0)
+    R.cincin((0, 0, 0), 1.0, .085, BATU_, 24, 5, BATU, licin=False)
+    R.cincin((0, 0, .08), 1.0, .025, MATA, 24, 3, pijar=1.0)
+    R.cincin((0, 0, -.08), 1.0, .025, MATA, 24, 3, pijar=1.0)
     for k in range(8):
         a = k / 8 * math.tau + math.pi / 2
         c, s = math.cos(a), math.sin(a)
         P = lambda r, t, z=0.0: (c * r - s * t, s * r + c * t, z)
         R.lempeng([P(1.04, -.13), P(1.14, -.11), P(1.3 if k else 1.42, 0), P(1.14, .11), P(1.04, .13)], (0, 0, .13), EMAS)
-        R.bola(P(1.0, 0, .09), .055, MERAH, 7, 4)
+        R.bola(P(1.0, 0, .09), .055, MERAH, 6, 4)
         a2 = a + math.pi / 8
         for g in (-1, 1):
-            R.pipa([(math.cos(a2 + g * u) * r, math.sin(a2 + g * u) * r, 0) for u, r in ((.2, 1.07), (.07, 1.13), (.0, 1.2), (.06, 1.22))], [.04, .032, .022, 0], BATU_TUA, 4)
+            R.pipa([(math.cos(a2 + g * u) * r, math.sin(a2 + g * u) * r, 0) for u, r in ((.2, 1.07), (.03, 1.16), (.06, 1.22))], [.04, .03, 0], BATU_TUA, 4)
 
 
 def menara(R):

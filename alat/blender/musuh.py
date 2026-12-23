@@ -174,7 +174,7 @@ def pelontar(R):
 
 
 def perisai(R):
-    R.bola((0, .05, -.05), (.72, .5, .78), BATU_, 12, 7, BATU, licin=False)
+    R.bola((0, .05, -.05), (.72, .5, .78), BATU_, 12, 6, BATU, licin=False)
     R.cincin((0, -.12, -.05), .72, .12, BATU_TUA, 14, 4, BATU, tegak=False, licin=False)
     for x, y, z in ((0, .55, -.05), (-.36, .43, .22), (.36, .43, .22), (-.36, .43, -.35), (.36, .43, -.35), (0, .4, .46), (0, .4, -.58)):
         R.balok((x, y, z), (.26, .14, .26), LUMUT, BATU, tirus=.55, putar=.78)
@@ -202,18 +202,18 @@ def penyelam(R):
 
 
 def pengikat(R):
-    R.cincin((0, .15, 0), .66, .14, BATU_TUA, 18, 6, BATU)
-    R.cincin((0, .15, .02), .42, .06, EMAS, 14, 4)
-    R.bola((0, .15, 0), (.3, .3, .2), NILA_TUA, 10, 6)
+    R.cincin((0, .15, 0), .66, .14, BATU_TUA, 16, 5, BATU)
+    R.cincin((0, .15, .02), .42, .06, EMAS, 10, 4)
+    R.bola((0, .15, 0), (.3, .3, .2), NILA_TUA, 8, 5)
     R.bola((0, .15, .18), (.14, .17, .07), MATA, 8, 5, pijar=1.0)
     for k in range(8):
         a = k / 8 * math.tau
         d = (math.cos(a), math.sin(a))
         R.pipa([(d[0] * .76, .15 + d[1] * .76, 0), (d[0] * 1.02, .15 + d[1] * 1.02, 0)], [.1, 0], TULANG, 4)
     for x in (-.4, .4):
-        for i in range(4):
-            y = -.55 - i * .2
-            R.cincin((x * (1 + i * .12), y, 0), .11, .033, BATU_, 7, 3, tegak=i % 2 == 0, licin=False)
+        for i in range(3):
+            y = -.57 - i * .26
+            R.cincin((x * (1 + i * .12), y, 0), .13, .036, BATU_, 7, 3, tegak=i % 2 == 0, licin=False)
         R.pipa([(x * 1.48, -1.22, 0), (x * 1.6, -1.42, 0), (x * 1.3, -1.45, 0)], [.07, .06, 0], EMAS, 4)
 
 
@@ -244,8 +244,8 @@ def cermin(R):
 
 
 def penelan(R):
-    R.bola((0, 0, -.2), (.82, .8, .72), NILA_TUA, 14, 9)
-    R.cincin((0, -.02, .46), .5, .15, UNGU, 16, 6)
+    R.bola((0, 0, -.2), (.82, .8, .72), NILA_TUA, 12, 8)
+    R.cincin((0, -.02, .46), .5, .15, UNGU, 14, 5)
     R.bola((0, -.02, .42), (.44, .44, .14), HITAM, 12, 5)
     R.bola((0, -.02, .5), .12, MATA, 8, 5, pijar=1.0)
     for k in range(12):
@@ -273,10 +273,10 @@ def ranjau(R):
 def ubur(R):
     prof = [(.0, .9), (.4, .8), (.66, .55), (.76, .22), (.7, .08), (.56, .2), (0, .34)]
     R.rangkai([[(0, y, 0)] if r == 0 else [(r * math.cos(k / 14 * math.tau), y, r * math.sin(k / 14 * math.tau)) for k in range(14)] for r, y in prof], lambda t: campur(BIRU, UNGU, t), licin=True)
-    R.cincin((0, .14, 0), .72, [.07, .04], MATA_BIRU, 16, 4, pijar=1.0, tegak=False)
+    R.cincin((0, .14, 0), .72, [.07, .04], MATA_BIRU, 12, 4, pijar=1.0, tegak=False)
     mata(R, .2, .42, .68, .08, MATA)
-    for k in range(8):
-        a = k / 8 * math.tau + .3
+    for k in range(7):
+        a = k / 7 * math.tau + .3
         c, s = math.cos(a), math.sin(a)
         P = [(c * (.55 + .12 * math.sin(i * 2.1 + k)), .14 - i * .22, s * (.55 + .12 * math.cos(i * 1.7 + k))) for i in range(6)]
         R.pipa(P, [.065, .055, .045, .035, .025, 0], UNGU if k % 2 else BIRU, 4)
@@ -309,8 +309,8 @@ def pariinduk(R):
     R.pipa([(0, 0, -.6), (0, .02, -.95), (0, .06, -1.35), (0, .14, -1.65)], [.12, .06, .03, 0], NILA_TUA, 5)
     # kantong telur Bayang
     for x, z, r in ((0, .1, .17), (-.18, -.22, .12), (.18, -.22, .12), (0, -.42, .1), (0, .38, .1)):
-        R.bola((x, .17, z), r, MATA_HIJAU, 8, 5, pijar=1.0)
-        R.bola((x, -.17, z), r * .9, UNGU, 6, 4, pijar=.6)
+        R.bola((x, .17, z), r, MATA_HIJAU, 6, 4, pijar=1.0)
+        R.bola((x, -.17, z), r * .9, UNGU, 5, 3, pijar=.6)
 
 
 # --- bos ---
