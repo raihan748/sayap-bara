@@ -207,7 +207,9 @@ impl Cerita {
             }
             Tujuan::Kumpul { detik, teks, .. } => {
                 j.tiba |= jauh < 300.0;
-                if j.titik.get(j.i).is_some_and(|p| jarak_ruas(*p, lalu, k.pos) < 22.0) {
+                // lentera mana pun boleh diambil dulu; yang ditunjuk selalu yang terdekat
+                if let Some(n) = (j.i..j.titik.len()).find(|&n| jarak_ruas(j.titik[n], lalu, k.pos) < 28.0) {
+                    j.titik.swap(j.i, n);
                     j.i += 1;
                     self.catat_harian(Tugas::Lentera, 1);
                     keluar.push(PerintahCerita::Bunyi(sb_kontrak::Bunyi::Lentera));
@@ -221,7 +223,8 @@ impl Cerita {
                 for p in j.titik.iter().skip(j.i) {
                     g.benda(Benda::Lentera, *p, 4.0, EMAS, 1.0);
                 }
-                info.pos = j.titik.get(j.i).copied();
+                let lurus = |p: &Vec3| p.distance(k.pos) - 60.0 * (*p - k.pos).normalize_or_zero().dot(k.kecepatan.normalize_or_zero());
+                info.pos = j.titik.iter().skip(j.i).min_by(|a, b| lurus(a).total_cmp(&lurus(b))).copied();
                 info.kemajuan = Some((j.i as u16, j.titik.len() as u16));
                 teks
             }

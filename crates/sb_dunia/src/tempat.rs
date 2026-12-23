@@ -217,7 +217,24 @@ pub fn susun(bentuk: &Bentuk, t: &[f32], rumah: &[Rumah], pohon: &[Pohon], gerba
         1 => -c.tonjol * 14.0,
         _ => c.x.hypot(c.z) * 0.6,
     });
+    urutkan(&mut hasil, desa);
     hasil
+}
+
+/// Nomor kecil dekat desa, supaya misi awal tidak menyuruh pemain terbang ke ujung pulau.
+/// Warga nomor 0 menunggu di tempat terendah, dekat air.
+fn urutkan(hasil: &mut [Titik], desa: (f32, f32, f32)) {
+    use JenisTitik::*;
+    for jenis in [Menara, Arena, Teka, SarangNaga, Peti, Warga] {
+        let mut sama: Vec<Titik> = hasil.iter().filter(|t| t.jenis == jenis).copied().collect();
+        sama.sort_by(|a, b| (a.pos.x - desa.0).hypot(a.pos.z - desa.1).total_cmp(&(b.pos.x - desa.0).hypot(b.pos.z - desa.1)));
+        if jenis == Warga && let Some(i) = (0..sama.len()).min_by(|&a, &b| sama[a].pos.y.total_cmp(&sama[b].pos.y)) {
+            sama[..=i].rotate_right(1);
+        }
+        for (i, (lama, baru)) in hasil.iter_mut().filter(|t| t.jenis == jenis).zip(sama).enumerate() {
+            *lama = Titik { nomor: i as u8, ..baru };
+        }
+    }
 }
 
 /// Tiang udara hangat khas tiap pulau.

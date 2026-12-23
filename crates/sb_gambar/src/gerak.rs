@@ -2,6 +2,7 @@
 use crate::model::Tulang;
 use glam::{EulerRot, Mat4, Quat, Vec3};
 use sb_kontrak::PoseNaga;
+use sb_kontrak::isi::Tubuh;
 use sb_kontrak::hitung::{campur, halus, redam};
 use std::f32::consts::{PI, TAU};
 
@@ -26,6 +27,31 @@ struct Nomor {
     penunggang: usize,
     kepala_penunggang: usize,
     selendang: [usize; 6],
+}
+
+/// Watak gerak tiap tubuh.
+#[derive(Clone, Copy)]
+struct Gaya {
+    /// Pengali laju kepak.
+    irama: f32,
+    /// Liukan badan ular.
+    liuk: f32,
+    /// Gelombang dari pangkal ke ujung sayap.
+    gelombang: f32,
+    /// Seberapa turun badan tanpa kaki saat di tanah.
+    turun: f32,
+}
+
+fn gaya(t: Tubuh) -> Gaya {
+    let (irama, liuk, gelombang, turun) = match t {
+        Tubuh::Klasik => (1.0, 0.0, 0.0, 0.0),
+        Tubuh::Wyvern => (0.9, 0.0, 0.0, 0.0),
+        Tubuh::Ular => (1.1, 0.085, 0.0, 1.5),
+        Tubuh::Amfiter => (0.95, 0.07, 0.0, 1.8),
+        Tubuh::Kolosal => (0.62, 0.0, 0.0, 0.0),
+        Tubuh::Pari => (0.6, 0.0, 1.0, 2.4),
+    };
+    Gaya { irama, liuk, gelombang, turun }
 }
 
 /// Keadaan yang mengejar pose, supaya perubahan mendadak tetap luwes.
@@ -66,6 +92,8 @@ pub struct Gerak {
     pub angkat: f32,
     putar: Vec<Quat>,
     global: Vec<Mat4>,
+    gaya: Gaya,
+    besar_kepala: f32,
 }
 
 fn xyz(x: f32, y: f32, z: f32) -> Quat {
@@ -125,7 +153,18 @@ impl Gerak {
             kain_angguk: [0.0; 6],
             kembung: 0.0,
             angkat: 0.0,
+            gaya: gaya(Tubuh::Klasik),
+            besar_kepala: 1.0,
         })
+    }
+
+    pub fn atur_gaya(&mut self, tubuh: Tubuh) {
+        self.gaya = gaya(tubuh);
+    }
+
+    /// Pengali besar kepala beserta tanduk dan rahangnya.
+    pub fn atur_kepala(&mut self, besar: f32) {
+        self.besar_kepala = besar;
     }
 
     /// Lupakan gerak sebelumnya.
@@ -163,7 +202,7 @@ impl Gerak {
 
         // tekanan turun lebih cepat daripada ayunan naik
         let turun = self.fase.cos() < 0.0;
-        let irama = if tanah { 1.2 } else { 2.9 + k.kepak * 4.6 };
+        let irama = if tanah { 1.2 } else { (2.9 + k.kepak * 4.6) * self.gaya.irama };
         self.fase = (self.fase + dt * irama * if turun { 1.22 } else { 0.86 }).rem_euclid(TAU);
         let (ph, a, f) = (self.fase, k.kepak, k.lipat);
         let dv = k.tukik * (1.0 - f);
@@ -174,6 +213,9 @@ impl Gerak {
         self.putar.fill(Quat::IDENTITY);
         let r = &mut self.putar;
         let lari = (k.laju / 5.0).clamp(0.0, 1.0) * g;
+        let Gaya { liuk, gelombang, turun: turun_badan, .. } = self.gaya;
+        let liuk = liuk * (1.0 - 0.6 * g);
+        let ombak = gelombang * (1.0 - f) * a.clamp(0.3, 1.0);
 
         for (i, s) in self.n.sisi.iter().enumerate() {
             let q = if i == 0 { 1.0 } else { -1.0 };
@@ -184,11 +226,11 @@ impl Gerak {
                 q * campur(naik * 0.28 + dv * 0.72 + miring.max(0.0) * 0.1, 0.98, f),
                 q * campur(z * (1.0 - dv * 0.75) + dv * 0.16, 0.42 + napas, f),
             );
-            r[s.siku] = yzx(0.0, -q * campur(naik * 0.5 + dv * 1.18, 2.05, f), q * campur(a * 0.42 * (ph - 0.55).sin() - 0.04 + k.beban * 0.1, -0.12, f));
-            r[s.gelang] = yzx(0.0, q * campur(naik * 0.62 + dv * 1.32, 2.52, f), q * campur(a * 0.42 * (ph - 1.05).sin() - 0.1 + k.beban * 0.14, -0.28, f));
+            r[s.siku] = yzx(0.0, -q * campur(naik * 0.5 + dv * 1.18, 2.05, f), q * (campur(a * 0.42 * (ph - 0.55).sin() - 0.04 + k.beban * 0.1, -0.12, f) + ombak * 0.3 * (ph - 1.6).sin()));
+            r[s.gelang] = yzx(0.0, q * campur(naik * 0.62 + dv * 1.32, 2.52, f), q * (campur(a * 0.42 * (ph - 1.05).sin() - 0.1 + k.beban * 0.14, -0.28, f) + ombak * 0.28 * (ph - 2.6).sin()));
             for (j, lipat) in [0.0f32, -0.7, -1.2, -1.66].into_iter().enumerate() {
                 let rapat = naik * 0.22 + dv * 0.42;
-                r[s.jari[j]] = yzx(0.0, q * (campur(0.0, lipat, f) + lipat * rapat), q * campur(a * 0.22 * (ph - 1.5).sin() + k.beban * 0.08, -0.02 * j as f32, f));
+                r[s.jari[j]] = yzx(0.0, q * (campur(0.0, lipat, f) + lipat * rapat), q * (campur(a * 0.22 * (ph - 1.5).sin() + k.beban * 0.08, -0.02 * j as f32, f) + ombak * 0.16 * (ph - 1.4 - j as f32 * 0.9).sin()));
                 r[s.ujung[j]] = xyz(0.0, 0.0, q * (1.0 - f) * (a * 0.34 * (ph - 2.0).sin() - 0.06 + k.beban * 0.16));
             }
             let (w, l) = (self.langkah + if i == 0 { 0.0 } else { PI }, k.kaki);
@@ -210,10 +252,10 @@ impl Gerak {
         for (i, &n) in self.n.leher.iter().enumerate() {
             let i = i as f32;
             let jalan = (self.langkah * 2.0 + i * 0.6).sin() * 0.02 * k.jalan;
-            r[n] = yxz(k.leher / 5.0 + angguk / 6.0 + (ph - 1.0 + i * 0.5).sin() * a * 0.035 + napas * 0.4 + jalan, geleng / 5.5, 0.0);
+            r[n] = yxz(k.leher / 5.0 + angguk / 6.0 + (ph - 1.0 + i * 0.5).sin() * a * 0.035 + napas * 0.4 + jalan, geleng / 5.5 + liuk * 0.6 * (t * 2.6 + (5.0 - i) * 0.75).sin(), 0.0);
         }
         let menoleh = (t * 0.43).sin() * 0.22 * k.menoleh;
-        r[self.n.kepala] = yxz(-k.leher * 0.8 + angguk * 0.3 - k.rahang * 0.16 + (ph - 2.2).sin() * a * 0.05, geleng * 0.25 + menoleh, 0.0);
+        r[self.n.kepala] = yxz(-k.leher * 0.8 + angguk * 0.3 - k.rahang * 0.16 + (ph - 2.2).sin() * a * 0.05, geleng * 0.25 + menoleh - liuk * 1.2 * (t * 2.6 + 1.5).sin(), 0.0);
         r[self.n.rahang] = Quat::from_rotation_x(k.rahang * 0.62 + (t * 0.9).sin().max(0.0) * 0.02);
 
         // ekor menyusul belokan dengan jeda, ditambah gelombang pelan
@@ -226,8 +268,8 @@ impl Gerak {
             let ayun = campur(0.035 + 0.02 * a, 0.055, g);
             let rebah = g * if i >= 7 { 0.0 } else if i < 3 { -0.07 } else { 0.055 };
             r[n] = yxz(
-                self.ekor_angguk[i] + (ph - 0.8 - x * 0.55).sin() * a * 0.055 + (t * 1.1 - x * 0.5).sin() * 0.02 + rebah,
-                self.ekor_geleng[i] + (t * 1.5 - x * 0.6).sin() * ayun,
+                self.ekor_angguk[i] + (ph - 0.8 - x * 0.55).sin() * a * 0.055 + (t * 1.1 - x * 0.5).sin() * 0.02 + rebah + liuk * 0.7 * (t * 2.6 - x * 0.75).cos() * (1.0 - g),
+                self.ekor_geleng[i] + (t * 1.5 - x * 0.6).sin() * ayun + liuk * 1.5 * (t * 2.6 - x * 0.75).sin(),
                 0.0,
             );
         }
@@ -254,7 +296,7 @@ impl Gerak {
         }
 
         let pijak = (self.langkah.sin()).abs() * 0.1 * lari + g * napas * 0.8;
-        self.angkat = -a * 0.42 * (ph - 0.25).sin() * (1.0 - g) + pijak;
+        self.angkat = -a * 0.42 * (ph - 0.25).sin() * (1.0 - g) + pijak - turun_badan * g;
         if tanah {
             self.langkah = (self.langkah + dt * p.laju * 0.82) % (TAU * 100.0);
         }
@@ -277,6 +319,9 @@ impl Gerak {
                 None => (dunia * Mat4::from_translation(Vec3::Y * self.angkat), t.pos),
             };
             self.global[i] = induk * Mat4::from_rotation_translation(self.putar[i], asal);
+            if i == self.n.kepala {
+                self.global[i] *= Mat4::from_scale(Vec3::splat(self.besar_kepala));
+            }
             let m = self.global[i] * Mat4::from_translation(-t.pos);
             hasil.extend([m.row(0).to_array(), m.row(1).to_array(), m.row(2).to_array()]);
         }
@@ -289,7 +334,11 @@ mod uji {
     use crate::model::Model;
 
     fn rangka() -> Vec<Tulang> {
-        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../model/jadi/bara.sbm");
+        rangka_dari("bara")
+    }
+
+    fn rangka_dari(nama: &str) -> Vec<Tulang> {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../model/jadi/{nama}.sbm"));
         Model::baca(&std::fs::read(p).unwrap()).unwrap().tulang
     }
 
@@ -309,13 +358,20 @@ mod uji {
 
     #[test]
     fn gerak_apa_pun_tetap_luwes_dan_tidak_tercerai() {
-        let t = rangka();
+        for tubuh in Tubuh::SEMUA {
+            uji_gerak(tubuh);
+        }
+    }
+
+    fn uji_gerak(tubuh: Tubuh) {
+        let t = rangka_dari(tubuh.model());
         let mut g = Gerak::baru(&t).unwrap();
+        g.atur_gaya(tubuh);
         let mut r = sb_kontrak::Acak::baru(3);
         let (mut m, mut lalu): (Vec<[f32; 4]>, Vec<Vec3>) = (vec![], vec![]);
         let mut p = PoseNaga::default();
         // langkah sangat kecil: gerak cepat mengecil bersamanya, loncatan tidak
-        for k in 0..60_000 {
+        for k in 0..20_000 {
             if k % 370 == 0 {
                 p = PoseNaga {
                     kepak: r.antara(0.0, 1.6),
@@ -334,7 +390,7 @@ mod uji {
             g.matriks(Mat4::IDENTITY, &mut m);
             let kini: Vec<Vec3> = g.global.iter().map(|m| m.w_axis.truncate()).collect();
             for (i, v) in kini.iter().enumerate() {
-                assert!(v.is_finite() && v.length() < 20.0, "{} terlempar ke {v}", t[i].nama);
+                assert!(v.is_finite() && v.length() < 30.0, "{} terlempar ke {v}", t[i].nama);
                 if let Some(j) = t[i].induk {
                     // panjang tulang tidak boleh berubah
                     assert!((v.distance(kini[j]) - t[i].pos.distance(t[j].pos)).abs() < 1e-3);

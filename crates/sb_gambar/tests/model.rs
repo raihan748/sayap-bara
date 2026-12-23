@@ -52,3 +52,31 @@ fn berkas_rusak_ditolak_dengan_pesan() {
     }
     assert!(Model::baca(b"<!doctype html>").unwrap_err().contains("bukan"));
 }
+
+#[test]
+fn enam_tubuh_naga_lengkap_dan_hemat() {
+    use sb_kontrak::isi::Tubuh;
+    let nama_tulang = |n: &str| Model::baca(&berkas(&format!("{n}.sbm"))).unwrap().tulang.into_iter().map(|t| t.nama).collect::<Vec<_>>();
+    let acuan = nama_tulang("bara");
+    assert_eq!(acuan.len(), 61);
+    for t in Tubuh::SEMUA {
+        let nama = t.model();
+        let isi = berkas(&format!("{nama}.sbm"));
+        assert!(isi.len() < 320 * 1024, "{nama} {} KB", isi.len() / 1024);
+        let gambar = berkas(&format!("{nama}_warna.webp")).len() + berkas(&format!("{nama}_tinggi.webp")).len();
+        assert!(gambar <= 320 * 1024, "tekstur {nama} {} KB", gambar / 1024);
+        let m = Model::baca(&isi).unwrap();
+        assert!(sb_gambar::Gerak::baru(&m.tulang).is_ok());
+        assert_eq!(nama_tulang(nama), acuan);
+        for (k, batas) in [(0, 9000), (1, 3000)] {
+            let mut jumlah = 0;
+            for j in [format!("{nama}_{k}"), format!("penunggang_{k}")] {
+                let q = m.cari(&j).unwrap();
+                assert!(q.bertulang && q.kecil[1] > -3.4 && q.besar[1] * 65535.0 < 16.0, "{nama}/{j}");
+                jumlah += q.indeks.len() / 3;
+                assert!(q.indeks.len() / 3 <= batas, "{nama}/{j} {} segitiga", q.indeks.len() / 3);
+            }
+            assert!(jumlah <= batas + batas / 6, "{nama} beserta penunggang {jumlah}");
+        }
+    }
+}
