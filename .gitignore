@@ -1,0 +1,5 @@
+/target/
+/dist/
+/alat/node_modules/
+/.vercel/
+*.log
