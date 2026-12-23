@@ -1,0 +1,27 @@
+uniform sampler2D uDerau; in vec2 vU; out vec4 oC;
+float acak(vec3 p){ return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.5453); }
+void main(){
+  vec4 h=uBalik*vec4(vU*2.0-1.0,1.0,1.0); vec3 rd=normalize(h.xyz/h.w);
+  vec3 c=langit(rd); float naik=max(rd.y,0.0), nt=uWarna.w, a=0.0;
+  if(nt>0.02&&rd.y>0.0){
+    vec3 g=floor(rd*170.0), f=fract(rd*170.0)-0.5; float k=acak(g);
+    float s=step(0.9968,k)*smoothstep(0.42,0.0,length(f))*(0.55+0.45*sin(uKam.w*2.0+k*900.0))*(0.4+0.6*fract(k*7919.0));
+    c+=vec3(0.85,0.92,1.0)*s*nt*smoothstep(0.0,0.25,rd.y)*1.9; a+=s*nt*0.35;
+    vec2 bp=vec2(rd.x+rd.z*0.4,rd.y-rd.z*0.7); float bima=texture(uDerau,bp*0.55).r*0.65+texture(uDerau,bp*1.7).g*0.35;
+    float pita=exp(-pow((rd.x*0.6+rd.z*0.5-rd.y*0.35+0.1)*3.2,2.0));
+    c+=mix(vec3(0.13,0.15,0.34),vec3(0.42,0.32,0.46),pita)*smoothstep(0.42,0.85,bima)*(0.25+pita)*nt*naik*0.8;
+  }
+  float sd=dot(rd,uMatahari.xyz), siang=1.0-nt;
+  float cakram=smoothstep(0.99930,0.99958,sd)*siang; c+=vec3(1.0,0.94,0.80)*cakram*1.2+uPijar.rgb*pow(max(sd,0.0),420.0)*0.55*siang; a+=cakram+pow(max(sd,0.0),900.0)*0.5*siang;
+  float md=dot(rd,uBulan.xyz);
+  if(md>0.98){ float m=smoothstep(0.99950,0.99964,md); float k=texture(uDerau,rd.xz*7.0).g; c=mix(c,vec3(0.95,0.94,0.84)*(0.70+0.42*k),m*(0.25+0.75*nt)); c+=vec3(0.34,0.40,0.56)*pow(md,700.0)*nt*0.7; a+=m*nt*0.55; }
+  // awan tipis tinggi, searah angin
+  if(rd.y>0.015){
+    vec2 p=rd.xz/(rd.y+0.16); float n=texture(uDerau,p*vec2(0.055,0.10)+uKam.w*0.0007).r*0.62+texture(uDerau,p.yx*vec2(0.30,0.11)-uKam.w*0.0011).b*0.40;
+    float k=smoothstep(0.50,0.92,n)*smoothstep(0.015,0.28,rd.y); float s=max(dot(rd,uCahaya.xyz),0.0);
+    vec3 cc=mix(uCakra.rgb,vec3(1.0),0.55*siang)+uPijar.rgb*0.35*s*s*s; c=mix(c,cc,k*0.55*(1.0-0.55*nt));
+  }
+  // butiran halus menghapus garis-garis gradasi
+  c+=(acak(vec3(gl_FragCoord.xy,1.0))-0.5)/200.0;
+  oC=vec4(c,clamp(a,0.0,1.0));
+}

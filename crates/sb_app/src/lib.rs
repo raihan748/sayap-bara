@@ -1,11 +1,58 @@
+//! Titik masuk browser.
+mod permainan;
+
+use permainan::Permainan;
+use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
+
+thread_local! {
+    static MAIN: RefCell<Option<Permainan>> = const { RefCell::new(None) };
+}
 
 #[wasm_bindgen(start)]
 pub fn mulai() -> Result<(), JsValue> {
-    let kanvas: web_sys::HtmlCanvasElement =
-        web_sys::window().and_then(|w| w.document()).and_then(|d| d.get_element_by_id("kanvas")).ok_or("kanvas tidak ada")?.dyn_into()?;
-    let gl: web_sys::WebGl2RenderingContext = kanvas.get_context("webgl2")?.ok_or("WebGL2 tidak ada")?.dyn_into()?;
-    gl.clear_color(0.95, 0.55, 0.25, 1.0);
-    gl.clear(web_sys::WebGl2RenderingContext::COLOR_BUFFER_BIT);
+    let p = Permainan::baru()?;
+    MAIN.with(|m| *m.borrow_mut() = Some(p));
+    putar();
     Ok(())
+}
+
+fn putar() {
+    let f = Closure::once_into_js(|t: f64| {
+        let lanjut = MAIN.with(|m| m.borrow_mut().as_mut().is_some_and(|p| p.bingkai(t)));
+        if lanjut {
+            putar();
+        }
+    });
+    if let Some(w) = web_sys::window() {
+        let _ = w.request_animation_frame(f.unchecked_ref());
+    }
+}
+
+/// Mengukur satu adegan dengan menunggu GPU selesai di tiap bingkai. Jawabannya JSON.
+#[wasm_bindgen]
+pub fn sb_ukur(adegan: &str, mutu: u32, w: u32, h: u32, banyak: u32) -> String {
+    MAIN.with(|m| match m.borrow_mut().as_mut() {
+        Some(p) => p.ukur(adegan, mutu, w, h, banyak).unwrap_or_else(|e| format!("{{\"galat\":{e:?}}}")),
+        None => "{\"galat\":\"belum siap\"}".into(),
+    })
+}
+
+/// Melewati bagian gambar tertentu, untuk mencari yang mahal.
+#[wasm_bindgen]
+pub fn sb_lewati(bagian: u32) {
+    MAIN.with(|m| {
+        if let Some(p) = m.borrow_mut().as_mut() {
+            p.lewati(bagian);
+        }
+    });
+}
+
+/// Menyiapkan satu adegan diam pada jam tertentu lalu menggambarnya sekali.
+#[wasm_bindgen]
+pub fn sb_potret(adegan: &str, jam: f32) -> String {
+    MAIN.with(|m| match m.borrow_mut().as_mut() {
+        Some(p) => p.potret(adegan, jam).err().unwrap_or_default(),
+        None => "belum siap".into(),
+    })
 }

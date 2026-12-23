@@ -1,0 +1,12 @@
+[package]
+name = "sb_gambar"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck.workspace = true
+glam.workspace = true
+glow.workspace = true
+sb_dunia.workspace = true
+sb_kontrak.workspace = true
