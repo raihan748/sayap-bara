@@ -72,7 +72,8 @@ fn salinan_disusun_per_jaring_dan_yang_tak_terlihat_dibuang() {
     let (c, u) = (&kumpul[Benda::Candi as usize], &kumpul[Benda::NAMA.len() + Sosok::Ubur as usize]);
     assert_eq!((c.len(), u.len()), (1, 1));
     assert_eq!(c[0][..12], [2.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 0.0, 4.0, -30.0]);
-    assert_eq!(u[0][16..19], [0.25, 1.0, 1.5]);
+    // `fase` detik; jaring cadangan memakainya sebagai sudut, 1,6 radian per detik untuk yang tidak bersayap
+    assert_eq!(u[0][16..19], [0.25, 1.0, 1.5 * 1.6]);
     assert_eq!(kumpul.iter().map(Vec::len).sum::<usize>(), 2);
 }
 

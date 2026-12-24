@@ -144,6 +144,27 @@ pub enum JenisMusuh {
 }
 
 impl JenisMusuh {
+    /// Rupa jenis ini di layar.
+    pub fn sosok(self) -> crate::tampil::Sosok {
+        use crate::tampil::Sosok;
+        match self {
+            Self::Bayang => Sosok::Bayang,
+            Self::Kembar => Sosok::Kembar,
+            Self::Pelontar => Sosok::Pelontar,
+            Self::Perisai => Sosok::Perisai,
+            Self::Penyelam => Sosok::Penyelam,
+            Self::Kawanan => Sosok::Kawanan,
+            Self::Pengikat => Sosok::Pengikat,
+            Self::Penyanyi => Sosok::Penyanyi,
+            Self::Cermin => Sosok::Cermin,
+            Self::Penelan => Sosok::Penelan,
+            Self::Ranjau => Sosok::Ranjau,
+            Self::Ubur => Sosok::Ubur,
+            Self::Topeng => Sosok::Topeng,
+            Self::PariInduk => Sosok::PariInduk,
+        }
+    }
+
     pub const SEMUA: [Self; 14] = [
         Self::Bayang, Self::Kembar, Self::Pelontar, Self::Perisai, Self::Penyelam, Self::Kawanan, Self::Pengikat,
         Self::Penyanyi, Self::Cermin, Self::Penelan, Self::Ranjau, Self::Ubur, Self::Topeng, Self::PariInduk,

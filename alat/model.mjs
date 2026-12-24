@@ -12,7 +12,7 @@ const alat = dirname(fileURLToPath(import.meta.url));
 const blender = process.env.BLENDER || 'D:/Blender/blender-4.2.23-windows-x64/blender.exe';
 if (!existsSync(blender)) { console.error(`Blender tidak ada di ${blender}. Atur variabel BLENDER.`); process.exit(1); }
 const timpa = process.argv.includes('--timpa'), minta = process.argv.slice(2).filter(a => !a.startsWith('--'));
-const nama = minta.length ? minta : ['pohon', 'rumah', 'bara', 'wyvern', 'ular', 'amfiter', 'kolosal', 'pari', 'akarmurka', 'watumurka', 'penelankapal', 'kidungbeku', 'wulan', 'raka', 'penunggang', 'gerhana', 'sitopeng'];
+const nama = minta.length ? minta : ['pohon', 'rumah', 'bara', 'wyvern', 'ular', 'amfiter', 'kolosal', 'pari', 'akarmurka', 'watumurka', 'penelankapal', 'kidungbeku', 'wulan', 'raka', 'penunggang', 'gerhana', 'sitopeng', 'topeng'];
 
 // Sidik tiap .blend buatan skrip. Kalau isinya berbeda, seseorang menyuntingnya dengan tangan: jangan ditimpa.
 const sumber = join(dirname(alat), 'model/sumber'), buku = join(sumber, 'sidik.json');

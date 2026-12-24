@@ -72,12 +72,16 @@ window.addEventListener('error', e => {
 const pintu = new MessageChannel();
 const jeda = () => new Promise(r => { pintu.port1.onmessage = r; pintu.port2.postMessage(0); });
 
-// HP dan perangkat bermemori kecil memakai tekstur bos dan tokoh setengah ukuran: 5 MB, bukan 21 MB per model
+// HP dan perangkat bermemori kecil memakai tekstur setengah ukuran: bos dan tokoh 5 MB, bukan 21 MB per model; musuh kecil 1,3 MB
+const KECIL = /^(bayang|kembar|pelontar|perisai|penyelam|pengikat|penyanyi|cermin|penelan|ranjau|ubur|topeng|pariinduk|kawanan)_/;
 const hemat = (navigator.deviceMemory ?? 8) <= 4 || matchMedia('(pointer: coarse)').matches;
 const olah = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 async function pasang(nama, blob) {
   if (nama.endsWith('.sbm')) sb.pasang_model(nama.slice(0, -4), new Uint8Array(await blob.arrayBuffer()));
-  else sb.pasang_gambar(nama.slice(0, -5), await createImageBitmap(blob, hemat && NANTI[nama] && nama.endsWith('_warna.webp') ? { ...olah, resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' } : olah));
+  else {
+    const n = KECIL.test(nama) ? 512 : 1024;
+    sb.pasang_gambar(nama.slice(0, -5), await createImageBitmap(blob, hemat && NANTI[nama] && nama.endsWith('_warna.webp') ? { ...olah, resizeWidth: n, resizeHeight: n, resizeQuality: 'high' } : olah));
+  }
 }
 
 // naga baru: tubuhnya diunduh diam-diam, sementara itu ia memakai tubuh Bara

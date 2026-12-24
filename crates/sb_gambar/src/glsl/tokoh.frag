@@ -1,13 +1,24 @@
 uniform sampler2D uA,uB;
-uniform vec4 uRona, uKeadaan, uLampu; // rona dan alfa; nyala, luka, kulit manusia, skala; letak lentera dan kuatnya
+#ifdef MUSUH
+flat in vec4 vR; flat in vec4 vK; in float vP;
+#define uRona vR
+#define uKeadaan vK
+#define uLampu vec4(0.0)
+#else
+uniform vec4 uRona, uKeadaan, uLampu;
+#endif
+// rona dan alfa; nyala, luka, kulit manusia, skala; letak lentera dan kuatnya
 in vec3 vW; in vec3 vN; in vec4 vC; in vec2 vU; flat in float vJ; in float vS; out vec4 oC;
 void main(){
   if(hilang(uRona.a)) discard;
   vec3 rel=vW-uKam.xyz; float d=length(rel); vec3 rd=rel/d, n0=normalize(vN); if(dot(n0,rd)>0.35) n0=-n0;
   vec4 t=texture(uA,vU), k=texture(uB,vU); vec3 dx=dFdx(vW), dy=dFdy(vW); vec2 ux=dFdx(vU), uy=dFdy(vU);
-  bool daun=vJ>0.5&&vJ<1.5, es=vJ>1.5, kulit=!daun&&!es;
+  bool daun=vJ>0.5&&vJ<1.5, es=vJ>1.5&&vJ<2.5, kulit=vJ<0.5; // 3: jaring jauh, warnanya di titik
   vec3 al=(kulit?pow(t.rgb,vec3(2.2)):vec3(1.0))*vC.rgb*uRona.rgb, n=n0;
   float pijar=kulit?clamp((t.a-0.1)/0.9,0.0,1.0):0.0, kasar=kulit?clamp(k.w,0.06,1.0):(es?0.14:0.62), ao=vC.a*(kulit?k.z:1.0);
+#ifdef MUSUH
+  if(vJ>2.5) pijar=vP;
+#endif
   if(kulit){ // kemiringan dari Blender, dibingkai turunan layar
     vec3 px=cross(dy,n0), py=cross(n0,dx), T=px*ux.x+py*uy.x, B=px*ux.y+py*uy.y;
     float q=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-16)); vec2 m=(k.xy-0.5)*4.0*(1.0-smoothstep(25.0,80.0,d/uKeadaan.w));

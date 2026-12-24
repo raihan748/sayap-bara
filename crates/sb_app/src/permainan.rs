@@ -263,8 +263,10 @@ impl Permainan {
         let bos = sb_isi::BOS.get(self.nomor_pulau() as usize).and_then(|b| if let sb_kontrak::isi::WujudBos::Sosok(s) = b.wujud { sb_kontrak::tampil::Sosok::NAMA.get(s as usize).copied() } else { None });
         // Arcapada punya dua bos: Raka memakai tubuh naga, sesudahnya Sang Gerhana
         let bos = bos.or((self.nomor_pulau() == 6).then_some("gerhana"));
+        // musuh pulau ini diunduh sejak awal, supaya sudah siap saat gelombang pertama datang
+        let musuh = sb_isi::pulau(self.nomor_pulau()).musuh.iter().filter_map(|j| sb_kontrak::tampil::Sosok::NAMA.get(j.sosok() as usize).copied());
         let perlu = self.laga.simpan().formasi.iter().flatten().copied().chain(self.laga.keluar.naga.iter().map(|n| n.id));
-        for n in perlu.map(|id| sb_isi::naga(id).tubuh.model()).chain(self.pelukis.tokoh_perlu()).chain(bos).collect::<Vec<_>>() {
+        for n in perlu.map(|id| sb_isi::naga(id).tubuh.model()).chain(self.pelukis.tokoh_perlu()).chain(bos).chain(musuh).collect::<Vec<_>>() {
             if !self.diminta.contains(&n) {
                 self.diminta.push(n);
                 kirim_peristiwa("sb-model", n);

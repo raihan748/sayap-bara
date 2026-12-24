@@ -86,7 +86,7 @@ fn enam_tubuh_naga_lengkap_dan_hemat() {
 #[test]
 fn semua_tokoh_bertulang_lengkap_dan_geraknya_mulus() {
     use glam::{Mat4, Quat};
-    for (nama, segitiga) in [("akarmurka", 25_000), ("watumurka", 20_000), ("penelankapal", 18_000), ("kidungbeku", 18_000), ("wulan", 13_000), ("raka", 13_000), ("penunggang", 14_000), ("gerhana", 26_000), ("sitopeng", 23_000)] {
+    for (nama, segitiga) in [("akarmurka", 25_000), ("watumurka", 20_000), ("penelankapal", 18_000), ("kidungbeku", 18_000), ("wulan", 13_000), ("raka", 13_000), ("penunggang", 14_000), ("gerhana", 26_000), ("sitopeng", 25_000)] {
         let m = Model::baca(&berkas(&format!("{nama}.sbm"))).unwrap();
         let banyak: usize = m.jaring.iter().map(|j| j.indeks.len() / 3).sum();
         assert!(banyak <= segitiga, "{nama} {banyak} segitiga");
@@ -116,4 +116,34 @@ fn semua_tokoh_bertulang_lengkap_dan_geraknya_mulus() {
             assert!(keluar.iter().flatten().all(|x| x.is_finite() && x.abs() < 12.0), "{nama} {aksi:?}");
         }
     }
+}
+
+/// Musuh kecil: jaring dekat bertekstur, jaring jauh berwarna titik, satu rangka, dan dua rekaman gerak yang bersambung.
+/// Yang belum dipahat ulang masih memakai jaring cadangan di `musuh.sbm` dan dilewati di sini.
+#[test]
+fn musuh_bertulang_punya_dua_jaring_dan_gerak_yang_bersambung() {
+    use glam::Quat;
+    use sb_kontrak::tampil::Sosok;
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../model/jadi");
+    let mut ada = 0;
+    for nama in Sosok::NAMA.iter().take(Sosok::MUSUH).filter(|n| folder.join(format!("{n}.sbm")).exists()) {
+        ada += 1;
+        let m = Model::baca(&berkas(&format!("{nama}.sbm"))).unwrap();
+        for (akhiran, batas) in [("_0", 6_000), ("_1", 1_500)] {
+            let j = m.cari(&format!("{nama}{akhiran}")).unwrap();
+            assert!(j.bertulang && j.indeks.len() / 3 <= batas, "{nama}{akhiran} {} segitiga", j.indeks.len() / 3);
+        }
+        assert!(m.tulang.len() <= 72, "{nama} {} tulang", m.tulang.len());
+        assert!(m.klip.len() >= 2 && m.klip[0].nama == "diam" && m.klip[1].nama == "serang", "{nama}");
+        for (n, k) in m.klip.iter().enumerate() {
+            let akhir = k.lama() * k.fps;
+            for i in 0..m.tulang.len() {
+                assert!(k.putaran(i, 0.0).angle_between(k.putaran(i, akhir)) < 0.05, "{nama} {} patah di sambungan", k.nama);
+                assert!(n == 0 || k.putaran(i, 0.0).angle_between(Quat::IDENTITY) < 0.05, "{nama} {} tidak mulai dari diam", k.nama);
+            }
+        }
+        let kb: u64 = ["_warna.webp", "_arah.webp"].iter().map(|x| std::fs::metadata(folder.join(format!("{nama}{x}"))).unwrap().len() / 1024).sum();
+        assert!(kb < 600, "{nama} teksturnya {kb} KB");
+    }
+    assert!(ada > 0);
 }

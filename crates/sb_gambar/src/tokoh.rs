@@ -131,6 +131,33 @@ impl Aba {
 
 const SATU: [[f32; 8]; 1] = [[0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.5, 1.0]];
 
+/// Empat petak abu-abu dalam satu gambar menjadi empat kanal satu tekstur selebar `petak`.
+pub(crate) fn ramu_arah(gl: &Gl, petak: i32, unggah: impl FnOnce() -> Result<(), String>) -> Result<Sasaran, String> {
+    let asal = kosong(gl, unggah, false)?;
+    let s = Sasaran::baru(gl, petak, petak, Saring::Bertingkat)?;
+    let prog = Program::baru(gl, "petak kulit", SEGITIGA, include_str!("glsl/petak.frag"))?;
+    unsafe {
+        let v = larik(gl)?;
+        s.pakai(gl);
+        gl.disable(glow::DEPTH_TEST);
+        gl.disable(glow::BLEND);
+        prog.pakai(gl);
+        crate::gl::pasang(gl, A, asal);
+        gl.draw_arrays(glow::TRIANGLES, 0, 3);
+        gl.enable(glow::DEPTH_TEST);
+        crate::gl::pasang(gl, A, s.tek);
+        gl.generate_mipmap(glow::TEXTURE_2D);
+        gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAX_LEVEL, 5);
+        if gl.supported_extensions().contains("EXT_texture_filter_anisotropic") {
+            gl.tex_parameter_f32(glow::TEXTURE_2D, 0x84FE, 4.0);
+        }
+        gl.delete_vertex_array(v);
+        gl.delete_texture(asal);
+        gl.delete_program(prog.id);
+    }
+    Ok(s)
+}
+
 impl TokohGpu {
     pub fn baru(gl: &Gl) -> Result<Self, String> {
         let kepala = format!("#define TULANG {}\n{}\n{}", MAKS_TULANG * 3, include_str!("glsl/sinar.glsl"), include_str!("glsl/barang.glsl"));
@@ -158,29 +185,7 @@ impl TokohGpu {
     /// Gambar berisi empat petak abu-abu: miring x, miring y, celah, kasar. Dijadikan satu tekstur.
     pub fn pasang_arah(&mut self, gl: &Gl, nama: &str, unggah: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
         let i = nomor(nama)?;
-        let asal = kosong(gl, unggah, false)?;
-        let s = Sasaran::baru(gl, 1024, 1024, Saring::Bertingkat)?;
-        let prog = Program::baru(gl, "petak kulit", SEGITIGA, include_str!("glsl/petak.frag"))?;
-        unsafe {
-            let v = larik(gl)?;
-            s.pakai(gl);
-            gl.disable(glow::DEPTH_TEST);
-            gl.disable(glow::BLEND);
-            prog.pakai(gl);
-            crate::gl::pasang(gl, A, asal);
-            gl.draw_arrays(glow::TRIANGLES, 0, 3);
-            gl.enable(glow::DEPTH_TEST);
-            crate::gl::pasang(gl, A, s.tek);
-            gl.generate_mipmap(glow::TEXTURE_2D);
-            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAX_LEVEL, 5);
-            if gl.supported_extensions().contains("EXT_texture_filter_anisotropic") {
-                gl.tex_parameter_f32(glow::TEXTURE_2D, 0x84FE, 4.0);
-            }
-            gl.delete_vertex_array(v);
-            gl.delete_texture(asal);
-            gl.delete_program(prog.id);
-        }
-        self.aset[i].arah = Some(s);
+        self.aset[i].arah = Some(ramu_arah(gl, 1024, unggah)?);
         Ok(())
     }
 

@@ -110,6 +110,8 @@ pub enum Sosok {
 }
 
 impl Sosok {
+    /// Empat belas yang pertama adalah musuh kecil; bagi mereka juga `fase` adalah detik.
+    pub const MUSUH: usize = 14;
     pub const NAMA: [&'static str; 22] = [
         "bayang", "kembar", "pelontar", "perisai", "penyelam", "pengikat", "penyanyi", "cermin", "penelan", "ranjau", "ubur", "topeng", "pariinduk", "kawanan",
         "akarmurka", "watumurka", "penelankapal", "kidungbeku", "wulan", "raka", "gerhana", "sitopeng",

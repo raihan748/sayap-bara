@@ -11,6 +11,7 @@ use crate::pasca::{Akhir, Pasca};
 use crate::pohon::Hutan;
 use crate::rumah::Desa;
 use crate::sosok::{Pandang, SosokGpu};
+use crate::musuh::MusuhGpu;
 use crate::tokoh::TokohGpu;
 use crate::suasana::Suasana;
 use crate::tekstur;
@@ -89,6 +90,7 @@ pub struct Pelukis {
     naga: Naga,
     sosok: SosokGpu,
     tokoh: TokohGpu,
+    musuh: MusuhGpu,
     vfx: Vfx,
     pasca: Pasca,
     laju: f32,
@@ -120,6 +122,7 @@ impl Pelukis {
             naga: Naga::baru(&gl)?,
             sosok: SosokGpu::baru(&gl)?,
             tokoh: TokohGpu::baru(&gl)?,
+            musuh: MusuhGpu::baru(&gl)?,
             vfx: Vfx::baru(&gl)?,
             pasca: Pasca::baru(&gl)?,
             gl,
@@ -156,6 +159,7 @@ impl Pelukis {
                 }
                 self.sosok.pasang(&self.gl, nama, &m)
             }
+            _ if crate::musuh::milik(nama) => self.musuh.pasang(&self.gl, nama, &m),
             _ if crate::tokoh::milik(nama) => self.tokoh.pasang(&self.gl, nama, &m),
             _ => self.naga.pasang(&self.gl, nama, &m),
         }
@@ -166,6 +170,8 @@ impl Pelukis {
         match nama {
             "daun" => self.hutan.pasang_daun(&self.gl, unggah),
             _ => match nama.rsplit_once('_') {
+                Some((n, "warna")) if crate::musuh::milik(n) => self.musuh.pasang_warna(&self.gl, n, unggah),
+                Some((n, "arah")) if crate::musuh::milik(n) => self.musuh.pasang_arah(&self.gl, n, unggah),
                 Some((n, "warna")) if crate::tokoh::milik(n) => self.tokoh.pasang_warna(&self.gl, n, unggah),
                 Some((n, "arah")) => self.tokoh.pasang_arah(&self.gl, n, unggah),
                 Some((n, "warna")) => self.naga.pasang_warna(&self.gl, n, unggah),
@@ -177,7 +183,7 @@ impl Pelukis {
 
     /// Bos dan tokoh yang pernah hendak digambar, untuk diunduh bila belum ada.
     pub fn tokoh_perlu(&self) -> impl Iterator<Item = &'static str> + '_ {
-        self.tokoh.perlu()
+        self.tokoh.perlu().chain(self.musuh.perlu())
     }
 
     /// Naga berpindah tempat mendadak: gerak lanjutannya dimulai dari awal.
@@ -228,6 +234,7 @@ impl Pelukis {
         self.laju = redam(self.laju, halus(48.0, 112.0, a.laju), 3.0, a.dt);
         self.naga.gerakkan(a);
         self.tokoh.gerakkan(a);
+        self.musuh.gerakkan(a, self.mutu);
         let genggam = self.naga.tunggangan(a.kam, self.mutu).and_then(|t| self.tokoh.tunggang(&t, a));
         self.naga.pegang(genggam);
         let sorot = self.tokoh.sorot(a.kam, s.arah, a.naga.map(|n| n.keadaan.pos.distance(a.kam)));
@@ -279,8 +286,9 @@ impl Pelukis {
         }
         if ada(1024) {
             self.tokoh.gambar(gl, &self.hitung);
-            let tokoh = &self.tokoh;
-            self.sosok.gambar(gl, a, self.mutu, |s| tokoh.siap(s), &self.hitung);
+            self.musuh.gambar(gl, &self.hitung);
+            let (tokoh, musuh) = (&self.tokoh, &self.musuh);
+            self.sosok.gambar(gl, a, self.mutu, |s| tokoh.siap(s) || musuh.siap(s), &self.hitung);
         }
         let contoh = self.mutu != Mutu::Rendah && ada(16);
         if ada(128) {

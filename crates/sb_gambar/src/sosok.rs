@@ -39,6 +39,15 @@ pub fn gerak(i: usize) -> [f32; 4] {
     }
 }
 
+/// Jaring cadangan memakai fase sudut, sedangkan `fase` adalah detik.
+fn laju_fase(s: Sosok) -> f32 {
+    match s {
+        Sosok::Kawanan => 13.0,
+        Sosok::Bayang | Sosok::Kembar | Sosok::Penyelam | Sosok::Topeng | Sosok::PariInduk | Sosok::SiTopeng => 5.0,
+        _ => 1.6,
+    }
+}
+
 /// Letak lentera di tangan tokoh dan kuat cahayanya, untuk `uLampu`.
 fn lampu(i: usize) -> [f32; 4] {
     match Benda::NAMA.get(i).copied().unwrap_or("") {
@@ -88,7 +97,7 @@ pub fn susun(daftar: &[Gambar], jari: &[f32; JARING], pandang: &Pandang, kumpul:
         let (i, pos, putaran, skala, warna, ekor): (usize, Vec3, Quat, Vec3, [f32; 4], [f32; 4]) = match *g {
             Gambar::Benda { jenis, pos, putaran, skala, warna, nyala } => (jenis as usize, pos, putaran, skala, warna, [nyala, 0.0, 0.0, 0.0]),
             Gambar::Sosok { jenis, pos, putaran, skala, fase, luka, warna, nyala, .. } => {
-                (jaring(jenis), pos, putaran, Vec3::splat(skala), warna, [nyala, luka.clamp(0.0, 1.0), fase, 0.0])
+                (jaring(jenis), pos, putaran, Vec3::splat(skala), warna, [nyala, luka.clamp(0.0, 1.0), fase * laju_fase(jenis), 0.0])
             }
             _ => continue,
         };

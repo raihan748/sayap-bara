@@ -7,7 +7,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from satwa import *
 
-PASUKAN = globals().get("PASUKAN", False) or os.path.basename(sys.argv[sys.argv.index("-P") + 1] if "-P" in sys.argv else "") == "topeng.py"
+PASUKAN = globals().get("PASUKAN", False)
 R3 = (lambda a, b: a if not PASUKAN else b)
 SISIK1, SISIK2 = rgb(R3("#1d1526", "#0f2230")), rgb(R3("#4d3163", "#2f6f80"))
 PERUT1, PERUT2 = rgb(R3("#33202c", "#3a3330")), rgb(R3("#7f5d69", "#b59a72"))
@@ -105,7 +105,7 @@ def warna_selaput(P, L, N, ao, h):
 lipat = lambda P, L: .0035 * (gurat(np.stack([L[:, 0] * 6, L[:, 1] * 6, L[:, 0] * 0], 1), 2) - .5)
 n.bahan.update(badan=(pelat, warna_badan), kepala=(lambda P, L: .0045 * (kerikil(P, 30)[0] - .5), warna_kepala), selaput=(lipat, warna_selaput),
                kaki=(lambda P, L: .004 * (kerikil(P, 26)[0] - .5), warna_kepala), tulangsayap=kulit_sisik(12, .035, SISIK1 * .8, SISIK2 * .8, .003),
-               tanduk=bahan_tulang(R3("#1a1014", "#15120e"), R3("#a87432", "#a8926a"), 26, .40), taring=bahan_tulang("#b89a6a", "#f6ecd2", 0, .3, 0), emas=bahan_emas(ukir=.004, f=46),
+               tanduk=bahan_tulang(R3("#1a1014", "#15120e"), R3("#a87432", "#a8926a"), 26, .46, .0010), taring=bahan_tulang("#b89a6a", "#f6ecd2", 0, .3, 0), emas=bahan_emas(ukir=.004, f=46),
                mata=bahan_mata(R3("#ff9a2a", "#ffd23a"), "#7a1408", .9), lidah=bahan_polos("#4a1020", "#a83048", .4), dalam=bahan_polos("#1a060a", "#4a1218", .6),
                kulitlembu=bahan_polos("#1c100b", "#4a2c1a", .5, 30, .0015), sungut=bahan_polos(R3("#3a2046", "#143a44"), R3("#c07a3a", "#c9b48a"), .5, 8))
 
@@ -198,7 +198,33 @@ n.lembar(daun, "kepala", "emas", O=(0, -1.405, .530), U=(1, 0, 0), V=(0, .62, .7
 n.elips((0, -1.385, .562), (.014, .010, .018), "kepala", "bara", .002)
 n.bahan["bara"] = (None, lambda P, L, N, ao, h: (np.tile(BARA * 1.1, (len(P), 1)), np.full(len(P), .95), np.full(len(P), .15)))
 A = satuan(np.array((0, -.225, .125)))
-n.cincin((0, -.715, .222), .150, .019, "leher1", "emas", .006, poros((0, -.88, .47)), pipih=.62)
+KA, KT, KU = np.array((0, -.715, .222), F), np.array((0, -.8821, .4711), F), np.array((0, .4711, .8821), F)
+
+
+def uv_kalung(P):
+    q = P - KA
+    return np.arctan2(q[:, 0], q @ KU) * .1528, q @ KT
+
+
+def warna_kalung(P, L, N, ao, h):
+    """Kalung emas berukir: deretan ketupat bermata merah di antara dua untai manik."""
+    u, v = uv_kalung(P)
+    w, e, k = emas_kalung[1](P, L, N, ao, h)
+    k1 = np.abs(u / .040 - np.round(u / .040)) * 2 + np.abs(v) / .021
+    w = lebur(w * (.55 + .45 * tangga(.10, .0, np.abs(k1 - .78)))[:, None], rgb("#7a1014"), tangga(.42, .34, k1))
+    return w, e + .0 * k1, k
+
+
+def ukir_kalung(P, L):
+    u, v = uv_kalung(P)
+    k1 = np.abs(u / .040 - np.round(u / .040)) * 2 + np.abs(v) / .021
+    manik = np.maximum(0, 1 - ((u / .016 - np.round(u / .016)) * 2) ** 2) * puncak(np.abs(v) - .024, .006)
+    return .0065 * tangga(.95, .70, k1) - .0035 * puncak(k1 - .55, .10) + .0050 * manik
+
+
+emas_kalung = bahan_emas()
+n.bahan["kalung"] = (ukir_kalung, warna_kalung)
+n.cincin((0, -.715, .222), .150, .030, "leher1", "kalung", .006, poros((0, -.88, .47)), pipih=.62)
 n.cincin((0, -.690, .208), .158, .011, "leher1", "emas", .004, poros((0, -.88, .47)))
 n.elips((0, -.790, .098), (.028, .016, .034), "leher1", "emas", .008)
 n.elips((0, -.804, .096), (.015, .010, .019), "leher1", "bara", .002)
@@ -274,7 +300,7 @@ for i in range(5):
 Q_ = lambda x, y, z: K + np.array((x, y, z)) * U
 KAIN1, KAIN2 = rgb(R3("#241309", "#10202a")), rgb(R3("#e0bd8a", "#d8c9a0"))
 BAJU, BAJU2 = rgb(R3("#15101a", "#141a20")), rgb(R3("#5c3a72", "#8a2a20"))
-KIBAR, KIBAR2 = rgb(R3("#4a080e", "#123a44")), rgb(R3("#8c1012", "#2f8a86"))
+KIBAR, KIBAR2 = rgb(R3("#4a080e", "#123a44")), rgb(R3("#720a0d", "#2f8a86"))
 
 
 def kain_goyang(P):
@@ -508,7 +534,7 @@ def warna_kibar(P, L, N, ao, h):
     u, v, d = L[:, 0], L[:, 1], -L[:, 3]
     c = lebur(KIBAR, KIBAR2, np.clip(.2 + .8 * awan(P * 7), 0, 1))
     k = kawung(u, v, .052) * tangga(.030, .038, d) * tangga(1.08, 1.04, v)
-    c = lebur(c, rgb(R3("#f0c878", "#e8dcb0")), .28 * k)
+    c = lebur(c, rgb(R3("#c98a34", "#e8dcb0")), .30 * k)
     c = lebur(c, rgb("#1a0a10"), tangga(.028, .025, d))
     c = lebur(c, EMAS, np.clip(puncak(d - .027, .0028) + puncak(d - .006, .004) + .9 * tangga(.026, .024, d) * tangga(.007, .009, d) * (np.sin((u + v) * 330) > .1), 0, 1))
     t = tumpal(u, 1.15 - v, .044, .085)
@@ -598,9 +624,15 @@ def raung(t):
 
 KLIPS = lambda T: [klip(T, "diam", 5.4, 14, diam), klip(T, "serang", 1.8, 16, serang), klip(T, "raung", 2.4, 14, raung)]
 OG, OS = np.array((0, -.425, .300)), .66
-if not PASUKAN:
-    LAPIS = [Lapis(n, 4700, .0085, "badan", .92, .0030, .010, .07), Lapis(n, 3200, .0050, "kepala", 1.7, .0022, .007, .05), Lapis(n, 3000, .0085, "sayap", .78, .0035, .010, .05),
-             Lapis(p, 5700, .0036, "badan", 2.3, .0013, .005, .020, skala=OS, geser=OG, induk="dada"), Lapis(p, 2700, .0026, "kepala", 2.9, .0010, .0035, .018, skala=OS, geser=OG, induk="dada"), Lapis(p, 1500, .0019, "muka", 4.6, .0007, .0028, .018, skala=OS, geser=OG, induk="dada"), Lapis(p, 1200, .0036, "kain", 1.5, .0013, .0045, .02, skala=OS, geser=OG, induk="dada")]
+if PASUKAN:
+    # makhluk 3,5 m: ditarik mengecil supaya rentangnya tetap mendekati lubang tabrakannya
+    K_, G_ = .74, np.array((0, .12, -.02))
+    T_L = dict(skala=OS * K_, geser=OG * K_ + G_, induk="dada")
+    LAPIS = [Lapis(n, 1150, .0095, "badan", .8, .0040, .012, .07, 260, skala=K_, geser=G_), Lapis(n, 950, .0060, "kepala", 1.6, .0030, .009, .05, 220, skala=K_, geser=G_), Lapis(n, 760, .0090, "sayap", .7, .0045, .012, .05, 220, skala=K_, geser=G_),
+             Lapis(p, 1050, .0042, "badan", 2.0, .0018, .006, .020, 110, **T_L), Lapis(p, 620, .0030, "kepala", 2.6, .0014, .0045, .018, 60, **T_L), Lapis(p, 380, .0024, "muka", 5.0, .0010, .0035, .018, 26, **T_L), Lapis(p, 190, .0040, "kain", 1.5, .0020, .0060, .02, 24, **T_L)]
+else:
+    LAPIS = [Lapis(n, 4700, .0085, "badan", .92, .0030, .010, .07), Lapis(n, 4100, .0050, "kepala", 1.7, .0022, .007, .05), Lapis(n, 3000, .0085, "sayap", .78, .0035, .010, .05),
+             Lapis(p, 5700, .0036, "badan", 2.3, .0013, .005, .020, skala=OS, geser=OG, induk="dada"), Lapis(p, 2700, .0026, "kepala", 2.9, .0010, .0035, .018, skala=OS, geser=OG, induk="dada"), Lapis(p, 2300, .0019, "muka", 4.6, .0007, .0028, .018, skala=OS, geser=OG, induk="dada"), Lapis(p, 1200, .0036, "kain", 1.5, .0013, .0045, .02, skala=OS, geser=OG, induk="dada")]
     LIHAT = [((-1.9, -3.9, 1.5), (0, -.1, .12)), ((3.6, -.9, 1.0), (0, .1, .12)), ((-.62, -1.75, .72), (0, -.42, .42)), ((-1.05, -2.55, .72), (0, -1.35, .42)), ((1.9, 3.4, 1.7), (0, .1, .1)), ((0, -1.2, .62), (0, -.45, .60)), ((.5, .35, .95), (0, -.40, .50))]
     if __name__ == "__main__":
         jalankan("sitopeng", LAPIS, KLIPS, 2048, 1024, LIHAT, 78, 50)

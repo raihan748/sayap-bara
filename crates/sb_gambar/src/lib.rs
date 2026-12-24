@@ -11,6 +11,7 @@ mod langit;
 mod laut;
 mod medan;
 mod model;
+mod musuh;
 mod naga;
 mod pasca;
 mod pelukis;

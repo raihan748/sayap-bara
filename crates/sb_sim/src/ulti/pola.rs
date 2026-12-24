@@ -170,7 +170,7 @@ impl Cat<'_> {
 
     pub fn sosok(&mut self, jenis: Sosok, pos: Vec3, hadap: f32, skala: f32, warna: Warna, nyala: f32) {
         // yang bertulang memakai detik dan menghantam berulang
-        let (fase, aksi) = if jenis.bertulang().is_some() { (self.t, [1.0, (self.t / 2.4).fract()]) } else { (self.t * 3.0, [0.0; 2]) };
+        let (fase, aksi) = if jenis.bertulang().is_some() { (self.t, [1.0, (self.t / 2.4).fract()]) } else { (self.t, [0.0; 2]) };
         self.taruh(Gambar::Sosok { jenis, pos, putaran: Quat::from_rotation_y(hadap), skala, fase, luka: 0.0, warna, nyala, aksi });
     }
 

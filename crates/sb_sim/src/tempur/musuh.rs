@@ -65,6 +65,23 @@ pub(crate) struct Musuh {
     pub lemah: bool,
 }
 
+/// Lama aba-aba dan lama serangan tiap jenis, dalam detik.
+fn lama(jenis: JenisMusuh) -> (f32, f32) {
+    let tanda = match jenis {
+        JenisMusuh::Penyelam | JenisMusuh::PariInduk => 1.1,
+        JenisMusuh::Ubur | JenisMusuh::Ranjau | JenisMusuh::Penelan => 0.9,
+        JenisMusuh::Topeng | JenisMusuh::Cermin => 0.65,
+        _ => 0.75,
+    };
+    let serang = match jenis {
+        JenisMusuh::Bayang | JenisMusuh::Penyelam | JenisMusuh::Kawanan => 1.2,
+        JenisMusuh::Pengikat => 3.0,
+        JenisMusuh::Penelan => 2.0,
+        _ => 0.05,
+    };
+    (tanda, serang)
+}
+
 impl Musuh {
     pub fn unsur(&self) -> Unsur {
         self.unsur.unwrap_or(Unsur::Bayangan)
@@ -101,6 +118,20 @@ impl Musuh {
     }
 
     /// Sembilan gagak abu berputar rapat, dengan jelaga dan bara yang tertinggal di antaranya.
+    /// Rekaman gerak menyerang: ancang-ancang sampai setengahnya, lalu menghantam, lalu pulih. Hanya tampilan.
+    fn aksi(&self) -> [f32; 2] {
+        let Some(jenis) = self.jenis else { return [0.0; 2] };
+        let (tanda, serang) = lama(jenis);
+        let hantam = if serang > 0.1 { 0.7 } else { 0.55 };
+        let p = |lama: f32| (self.waktu / lama).clamp(0.0, 1.0);
+        match self.keadaan {
+            Keadaan::Siaga => [0.0; 2],
+            Keadaan::Tanda => [1.0, 0.5 * p(tanda)],
+            Keadaan::Serang => [1.0, 0.5 + (hantam - 0.5) * p(serang)],
+            Keadaan::Pulih => [1.0, hantam + (1.0 - hantam) * p(if jenis == JenisMusuh::Perisai { 2.2 } else { 0.8 })],
+        }
+    }
+
     fn gambar_kawanan(&self, badan: [f32; 4], bara: [f32; 4], nyala: f32, keluar: &mut Keluaran) {
         let rapat = self.jari * if self.keadaan == Keadaan::Tanda { 0.6 } else { 1.0 };
         let t = if self.beku > 0.0 { self.nomor as f32 } else { self.t };
@@ -110,7 +141,7 @@ impl Musuh {
             let pos = self.pos + Vec3::new(a.cos() * (0.45 + 0.07 * f), (a * 0.7 + f).sin() * 0.55, a.sin() * (0.45 + 0.07 * f)) * rapat;
             // hidung mengikuti lingkarannya, badan miring ke dalam
             let putaran = Quat::from_rotation_y(-a) * Quat::from_rotation_x((a * 0.7 + f).cos() * -0.35) * Quat::from_rotation_z(0.5);
-            keluar.gambar.push(Gambar::Sosok { jenis: Sosok::Kawanan, pos, putaran, skala: 1.75, fase: if self.beku > 0.0 { 0.0 } else { t * 13.0 + f * 1.7 }, luka: self.luka, warna: badan, nyala: (nyala * 2.0).min(1.0), aksi: [0.0; 2] });
+            keluar.gambar.push(Gambar::Sosok { jenis: Sosok::Kawanan, pos, putaran, skala: 1.75, fase: t + f * 0.37, luka: self.luka, warna: badan, nyala: (nyala * 2.0).min(1.0), aksi: [0.0; 2] });
             if i % 3 == 0 {
                 keluar.gambar.push(Gambar::Papan { jenis: Papan::Asap, pos: self.pos + (pos - self.pos) * 0.7, jari: 1.8 + self.luka, putar: a, warna: badan, nyala: 0.3 });
             } else if i % 3 == 1 {
@@ -298,18 +329,7 @@ impl Dunia {
                 continue;
             }
             m.waktu += dt;
-            let lama_tanda = match jenis {
-                JenisMusuh::Penyelam | JenisMusuh::PariInduk => 1.1,
-                JenisMusuh::Ubur | JenisMusuh::Ranjau | JenisMusuh::Penelan => 0.9,
-                JenisMusuh::Topeng | JenisMusuh::Cermin => 0.65,
-                _ => 0.75,
-            };
-            let lama_serang = match jenis {
-                JenisMusuh::Bayang | JenisMusuh::Penyelam | JenisMusuh::Kawanan => 1.2,
-                JenisMusuh::Pengikat => 3.0,
-                JenisMusuh::Penelan => 2.0,
-                _ => 0.05,
-            };
+            let (lama_tanda, lama_serang) = lama(jenis);
             let jangkau = match jenis {
                 JenisMusuh::Pelontar => 140.0,
                 JenisMusuh::Ranjau => 24.0,
@@ -488,29 +508,16 @@ impl Dunia {
             let [r, g, b, _] = warna(u, 1.0);
             // Gelap bernyala, bukan hitam polos.
             let badan = [0.16 + r * 0.3, 0.13 + g * 0.3, 0.3 + b * 0.3, 1.0];
-            let sosok = match jenis {
-                JenisMusuh::Bayang => Sosok::Bayang,
-                JenisMusuh::Kembar => Sosok::Kembar,
-                JenisMusuh::Pelontar => Sosok::Pelontar,
-                JenisMusuh::Perisai => Sosok::Perisai,
-                JenisMusuh::Penyelam => Sosok::Penyelam,
-                JenisMusuh::Pengikat => Sosok::Pengikat,
-                JenisMusuh::Penyanyi => Sosok::Penyanyi,
-                JenisMusuh::Cermin => Sosok::Cermin,
-                JenisMusuh::Penelan => Sosok::Penelan,
-                JenisMusuh::Ranjau => Sosok::Ranjau,
-                JenisMusuh::Ubur => Sosok::Ubur,
-                JenisMusuh::Topeng => Sosok::Topeng,
-                JenisMusuh::PariInduk => Sosok::PariInduk,
-                JenisMusuh::Kawanan => Sosok::Kawanan,
-            };
             let pingsan = m.pingsan > 0.0;
-            let putaran = Quat::from_rotation_y(m.arah.x.atan2(m.arah.z));
+            // yang bersayap menukik atau mendongak ke sasarannya; yang lain tetap tegak
+            let sayap = matches!(jenis, JenisMusuh::Bayang | JenisMusuh::Kembar | JenisMusuh::Penyelam | JenisMusuh::Topeng | JenisMusuh::PariInduk);
+            let tunduk = if sayap { (-m.arah.y).clamp(-1.0, 1.0).asin().clamp(-0.6, 0.6) } else { 0.0 };
+            let putaran = Quat::from_rotation_y(m.arah.x.atan2(m.arah.z)) * Quat::from_rotation_x(tunduk);
             let nyala = if pingsan { 0.05 } else { 0.35 + m.luka * 0.4 };
             if jenis == JenisMusuh::Kawanan {
                 m.gambar_kawanan(badan, warna(u, 1.0), nyala, keluar);
             } else {
-                keluar.gambar.push(Gambar::Sosok { jenis: sosok, pos: m.pos, putaran, skala: m.jari, fase: if m.beku > 0.0 { 0.0 } else { m.t }, luka: m.luka, warna: badan, nyala, aksi: [0.0; 2] });
+                keluar.gambar.push(Gambar::Sosok { jenis: jenis.sosok(), pos: m.pos, putaran, skala: m.jari, fase: if m.beku > 0.0 { m.nomor as f32 * 0.7 } else { m.t + m.nomor as f32 * 0.7 }, luka: m.luka, warna: badan, nyala, aksi: m.aksi() });
             }
             if !pingsan {
                 keluar.gambar.push(Gambar::Papan { jenis: Papan::Cahaya, pos: m.pos, jari: m.jari * 1.5, putar: 0.0, warna: warna(u, 0.28), nyala: 0.6 });

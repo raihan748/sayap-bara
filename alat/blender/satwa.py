@@ -10,6 +10,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from manusia import *
 from pahat import _acak as ACAK
+from mathutils.kdtree import KDTree
 
 TAU = math.tau
 
@@ -305,6 +306,125 @@ def bahan_polos(c1, c2, kasar=.6, f=20, tinggi=0.0, pijar=0.0, serat=None):
 
 
 # ---------- dari pahatan ke permainan
+# ---------- bagian siap pakai
+def sayap(n, h, s, S0, E0, W0, jari, belakang, bahan="selaput", rangka="tulangsayap", induk="badan", tebal=.012, gembung=.06, dalam=.12, jr=(.07, .05, .036), rj=.022, koyak=0.0, depan=.05, cakar=None):
+    """Sayap selaput satu sisi (s = 1 kiri makhluk, -1 kanan), titik ditulis untuk +x. Tulangnya sayap, lengan, ujung + h.
+    Selaput menggembung di antara jari-jarinya; `koyak` menambah takikan di tepi belakang."""
+    S0, E0, W0, belakang = (np.array(q, float) for q in (S0, E0, W0, belakang))
+    J = [np.array(q, float) for q in jari]
+    m = lambda q: (q[0] * s, q[1], q[2])
+    n.sendi("sayap" + h, induk, m(S0))
+    n.sendi("lengan" + h, "sayap" + h, m(E0))
+    n.sendi("ujung" + h, "lengan" + h, m(W0))
+    X = [(S0[0] * .4, S0[2]), (E0[0], E0[2]), (W0[0], W0[2])]
+    for q in sorted(J, key=lambda q: q[0]):
+        if q[0] > X[-1][0] + .03:
+            X.append((q[0], q[2]))
+    xs, zs = zip(*X)
+    pus = W0[:2]
+    sudut = [math.atan2(q[1] - pus[1], q[0] - pus[0]) for q in J] + [math.atan2(belakang[1] - pus[1], belakang[0] - pus[0])]
+    sudut = [a + (TAU if a < sudut[0] - .01 else 0) for a in sudut]
+
+    def tinggi(u, v):
+        x, dx, dy = np.abs(u), np.abs(u) - pus[0], v - pus[1]
+        r, a = np.hypot(dx, dy), np.arctan2(dy, dx)
+        a = np.where(a < sudut[0] - .3, a + TAU, a)
+        i = np.clip(np.searchsorted(sudut, a) - 1, 0, len(sudut) - 2)
+        q = np.array(sudut)
+        t = np.clip((a - q[i]) / np.maximum(q[i + 1] - q[i], 1e-4), 0, 1)
+        return np.interp(x, xs, zs) + gembung * np.sin(math.pi * t) * tangga(.02, .5, r) * (a > q[0])
+    lp = depan
+    G = [(S0[0] * .5, S0[1] - lp), (E0[0], E0[1] - lp * .5), tuple(W0[:2] + np.array((0, -lp * .4)))]
+    G += lekuk(G[-1], J[0][:2], -.02, 4)[1:]
+    ujung = J + [belakang]
+    for i in range(len(ujung) - 1):
+        p0, p1 = ujung[i][:2], ujung[i + 1][:2]
+        d = dalam * np.linalg.norm(p1 - p0)
+        if koyak:
+            t = (p0 + p1) / 2
+            t = t + (pus - t) * koyak
+            G += lekuk(p0, t, d * .8, 4, pus) + lekuk(t, p1, d * .8, 4, pus)
+        else:
+            G += lekuk(p0, p1, d, 7, pus)
+    G += [tuple(belakang[:2]), (S0[0] * .4, (S0[1] + belakang[1]) / 2)]
+    n.lembar(G, "sayap" + h, bahan, U=(s, 0, 0), V=(0, 1, 0), W=(0, 0, 1), tinggi=tinggi, tebal=tebal, k=.012)
+    kx = lambda P: P[:, 0] * s
+    lerp = lambda a, b, t: a[0] + (b[0] - a[0]) * t
+    simpul = [(S0[0] * .8, induk), (lerp(S0, E0, .35), "sayap" + h), (lerp(S0, E0, .75), "sayap" + h), (lerp(E0, W0, .25), "lengan" + h), (lerp(E0, W0, .8), "lengan" + h), (W0[0] + .10, "ujung" + h)]
+    n.jalur(kx, simpul)
+    n.rantai([m(S0), m((S0 + E0) / 2 + np.array((0, 0, .01))), m(E0)], jr if len(jr) == 3 else jr[:3], "sayap" + h, rangka, .025)
+    n.jalur(kx, simpul)
+    n.rantai([m(E0), m(W0)], [jr[2], jr[2] * .85], "lengan" + h, rangka, .015)
+    n.jalur(kx, simpul)
+    for q in J:
+        T = [W0 + (q - W0) * t for t in (0, .33, .67, 1.02)]
+        T = [m((t[0], t[1], float(np.interp(t[0], xs, zs)) + tebal * .3)) for t in T]
+        n.rantai(T, [rj, rj * .8, rj * .6, .003], "ujung" + h, rangka, .008)
+        n.jalur(kx, simpul)
+    if cakar:
+        n.duri(m(W0), m(W0 + np.array(cakar)), rj * .95, "ujung" + h, "tanduk", (0, 0, .01), .006, 3)
+        n.jalur(kx, simpul)
+    return np.array(G)
+
+
+def kepak_sayap(a, kuat=1.0, dasar=.08):
+    """Sudut tulang sayap pada fase `a`: pangkal memimpin, ujungnya menyusul."""
+    r = {}
+    for h, s in (("L", 1), ("R", -1)):
+        r["sayap" + h] = (0, -s * (dasar + .55 * math.sin(a)) * kuat, s * .06 * math.cos(a) * kuat)
+        r["lengan" + h] = (0, -s * .34 * math.sin(a - .7) * kuat, s * .06 * math.cos(a - .5) * kuat)
+        r["ujung" + h] = (0, -s * .40 * math.sin(a - 1.35) * kuat, 0)
+    return r
+
+
+def warna_selaput(tua, muda, garis="#c98a2c", dasar="#160a1e", pita=.12, s=.09, corak="parang", pusat=(0, 0), pijar=None, tengah=.25):
+    """Selaput sayap: pembuluh, gradasi, dan pita batik emas menyusuri tepinya. `pijar`: warna ujung yang menyala."""
+    A, B_, E, D = rgb(tua), rgb(muda), rgb(garis), rgb(dasar)
+
+    def w(P, L, N, ao, h):
+        u, v, d = np.abs(L[:, 0]), L[:, 1], -L[:, 3]
+        c = lebur(A, B_, np.clip(.15 + .8 * awan(P * 3.5) + .2 * (N[:, 2] < 0), 0, 1))
+        urat = tangga(.70, .86, gurat(np.stack([u * 6, v * 6, u * 0], 1), 2))
+        c = lebur(c, A * .5, urat * .7)
+        pada = tangga(pita, pita * .95, d) * tangga(pita * .10, pita * .15, d)
+        m = parang(u, v, s * .7) if corak == "parang" else kawung(u, v, s)
+        c = lebur(c, lebur(D, E, m), pada * .95)
+        c = lebur(c, E, np.clip(puncak(d - pita, pita * .05) + puncak(d - pita * .10, pita * .07), 0, 1))
+        if tengah:
+            c = lebur(c, B_ * 1.6, tengah * kawung(u, v, s * 1.6) * tangga(pita * 1.2, pita * 1.7, d))
+        e = np.zeros(len(P))
+        if pijar:
+            e = .75 * pada * m
+            c = lebur(c, rgb(pijar), .8 * pada * m)
+        return c * (.45 + .55 * ao[:, None]), e, np.full(len(P), .6)
+    return (lambda P, L: .0035 * (gurat(np.stack([L[:, 0] * 6, L[:, 1] * 6, L[:, 0] * 0], 1), 2) - .5)), w
+
+
+def bahan_cat(c1, c2, f=6, kasar=.38, aus=.5, tinggi=.0025):
+    """Kayu ukir bercat: serat halus dan cat yang aus di celahnya."""
+    A, B_ = rgb(c1), rgb(c2)
+
+    def w(P, L, N, ao, h):
+        c = lebur(A, B_, np.clip(.2 + .9 * awan(P * f), 0, 1))
+        c = lebur(c, A * .45, aus * tangga(.62, .82, gurat(P * f * np.array((3, 3, 1), F), 2)))
+        return c * (.35 + .65 * ao[:, None]), np.zeros(len(P)), np.full(len(P), kasar)
+    return (lambda P, L: tinggi * (gurat(P * f * np.array((3, 3, 1), F), 2) - .5)), w
+
+
+def bahan_pijar(c, e=.95):
+    C = rgb(c)
+    return None, lambda P, L, N, ao, h: (np.tile(C, (len(P), 1)), np.full(len(P), e, F), np.full(len(P), .3, F))
+
+
+def mata_melotot(n, s, c, r, arah, tl, mata="mata", kelopak=None, tebal=.022, k=.004):
+    """Bola mata menonjol dengan bingkai cincin."""
+    R = poros((arah[0] * s, arah[1], arah[2]))
+    c = np.array((c[0] * s, c[1], c[2]), float)
+    n.elips(c, r, tl, mata, .001, R=R)
+    if kelopak:
+        n.cincin(c + R[:, 2] * r * .32, r * .97, tebal, tl, kelopak, k, R)
+
+
 class Lapis:
     """Sebagian pahatan `p` (kelompok `grup`, atau semuanya) dengan jatah segitiga dan ruang teksturnya sendiri.
     `skala` dan `geser` memindahkannya ke badan induk; `induk` nama tulang tempat tulang pertamanya menempel."""
@@ -420,20 +540,27 @@ def _bakar(l, P, tl, lv, U, siapa, bob, peta, pilih):
     peta[isi] = np.concatenate([np.clip(W, 0, 1) ** (1 / 2.2), (.1 + .9 * E)[:, None], (nx * .25 + .5)[:, None], (ny * .25 + .5)[:, None], O[:, None], K[:, None]], 1)
 
 
-def _warna_titik(l, P, N, jari):
-    """Warna rata-rata di sekitar tiap titik untuk jaring jauh, supaya coraknya tidak berkedip."""
+def _warna_titik(P, V, uv, peta):
+    """Warna titik jaring jauh dari tekstur jaring dekat: contoh merata menurut luas, supaya gigi dan tanduk kecil tidak mendominasi.
+    V dan uv: tiga sudut tiap segitiga dekat."""
     rng = np.random.default_rng(3)
-    W = E = O = 0
-    n = 7
-    for k in range(n):
-        g = rng.normal(size=P.shape).astype(F) * jari * (k > 0)
-        g -= N * (g * N).sum(1, keepdims=True)
-        q = P + g
-        for _ in range(2):
-            q = q - l.p.arah(q, l.dasar, False) * np.clip(l.p.jarak(q, .05, False), -.05, .05)[:, None]
-        w, e, _, o = l.p.permukaan(q, l.p.arah(q, l.dasar, False), l.ao)
-        W, E, O = W + w / n, E + e / n, O + o / n
-    return W, E, O
+    luas = np.linalg.norm(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]), axis=1)
+    f = rng.choice(len(V), 14000, p=luas / luas.sum())
+    a, b = rng.random(len(f)), rng.random(len(f))
+    a, b = np.where(a + b > 1, 1 - a, a), np.where(a + b > 1, 1 - b, b)
+    k = np.stack([1 - a - b, a, b], 1)[:, :, None]
+    n = len(peta)
+    x = np.clip(((uv[f] * k).sum(1) * n).astype(int), 0, n - 1)
+    C = peta[x[:, 1], x[:, 0]]
+    pohon = KDTree(len(f))
+    for i, q in enumerate((V[f] * k).sum(1)):
+        pohon.insert(q, i)
+    pohon.balance()
+    # garis yang menyala tipis tetapi terang: dikecilkan bobotnya supaya warna dasarnya yang terlihat dari jauh
+    w = 1 - .9 * np.clip((C[:, 3] - .1) / .4, 0, 1)
+    G = [[i for _, i, _ in pohon.find_n(q, 28)] for q in P]
+    C = np.array([(C[g] * w[g, None]).sum(0) / w[g].sum() for g in G])
+    return C[:, :3] ** 2.2, np.clip((C[:, 3] - .1) / .9, 0, 1), C[:, 6]
 
 
 def pasang_satwa(nama, lapis, klips=(), tekstur=1024, arah=None, mutu=84, simpan_blend=True):
@@ -528,8 +655,13 @@ def pasang_satwa(nama, lapis, klips=(), tekstur=1024, arah=None, mutu=84, simpan
         D = []
         for l, o in jauh:
             P = _titik(o.data)
-            Nj = l.p._potong(lambda x: l.p.arah(x, l.dasar * 2, False), P)
-            W, E, O = _warna_titik(l, P, Nj, .02 / l.skala if l.skala < 1 else .02)
+            # arah dari jaringnya sendiri: titik yang sudah disederhanakan bisa terlepas dari permukaan pahatan
+            Nj = np.empty(len(P) * 3, F)
+            o.data.vertices.foreach_get("normal", Nj)
+            Nj = Nj.reshape(-1, 3)
+            i = [x is l for x, _ in dekat].index(True)
+            sudut = tl[milik == i]
+            W, E, O = _warna_titik(P, asal[i][lv[sudut] - batas_t[i]], U[sudut], peta)
             t, b = l.p.bobot(P, l.lembut)
             tl1, lv1, _ = _segitiga(o.data)
             D.append(dict(P=P * l.skala + l.geser, N=Nj, W=np.clip(W, 0, 1), U=np.zeros((len(P), 2)), bahan=np.full(len(P), 3.0), pijar=E, I=lv1[tl1].ravel(), C=O, T=peta_t[id(l.p)][t].astype(np.uint8), B=b))
