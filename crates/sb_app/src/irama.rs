@@ -1,5 +1,7 @@
 //! Menjaga kelancaran: resolusi turun saat bingkai terlambat dan naik lagi saat longgar.
 
+use sb_gambar::Mutu;
+
 pub const TERENDAH: f32 = 0.6;
 const LANGKAH: f32 = 0.1;
 /// Lama satu pengamatan, dalam detik.
@@ -15,6 +17,16 @@ pub enum Saran {
     TurunkanMutu,
     /// Tidak ada yang menolong, jadi pembatasnya bukan GPU: kembalikan gambar seperti semula.
     Pulihkan(f32),
+}
+
+/// Mutu gambar sesudah sebuah saran. Mutu yang dipilih pemain sendiri (bukan 0) tidak pernah diubah.
+pub fn mutu_sesudah(kini: Mutu, pilihan: u8, saran: Option<Saran>) -> Mutu {
+    match saran {
+        _ if pilihan > 0 => Mutu::dari(pilihan as u32),
+        Some(Saran::TurunkanMutu) => Mutu::Rendah,
+        Some(Saran::Pulihkan(_)) => Mutu::Sedang,
+        _ => kini,
+    }
 }
 
 pub struct Irama {
@@ -204,5 +216,16 @@ mod uji {
             assert_eq!(i.catat(f32::NAN), None);
         }
         assert_eq!(i.skala, 1.0);
+    }
+
+    #[test]
+    fn pilihan_pemain_menang_atas_saran() {
+        for saran in [None, Some(Saran::TurunkanMutu), Some(Saran::Pulihkan(1.0)), Some(Saran::Skala(0.7))] {
+            assert_eq!(mutu_sesudah(Mutu::Rendah, 1, saran), Mutu::Rendah);
+            assert_eq!(mutu_sesudah(Mutu::Tinggi, 3, saran), Mutu::Tinggi);
+        }
+        assert_eq!(mutu_sesudah(Mutu::Sedang, 0, Some(Saran::TurunkanMutu)), Mutu::Rendah);
+        assert_eq!(mutu_sesudah(Mutu::Rendah, 0, Some(Saran::Pulihkan(1.0))), Mutu::Sedang);
+        assert_eq!(mutu_sesudah(Mutu::Rendah, 0, None), Mutu::Rendah);
     }
 }

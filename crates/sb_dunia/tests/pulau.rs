@@ -151,7 +151,7 @@ fn periksa(n: u8, p: &Pulau) -> Vec<String> {
         if matches!(a.jenis, JenisTitik::Desa | JenisTitik::Warga) {
             let (mut lo, mut hi) = (a.pos.y, a.pos.y);
             for k in 0..16 {
-                let (s, c) = (k as f32 * 0.3927).sin_cos();
+                let (s, c) = (k as f32 * std::f32::consts::FRAC_PI_8).sin_cos();
                 let h = p.tanah(a.pos.x + c * 8.0, a.pos.z + s * 8.0);
                 (lo, hi) = (lo.min(h), hi.max(h));
             }
@@ -160,7 +160,7 @@ fn periksa(n: u8, p: &Pulau) -> Vec<String> {
         if a.jenis == JenisTitik::Sarang && n != 0 {
             let (mut lo, mut hi) = (a.pos.y, a.pos.y);
             for k in 0..64 {
-                let (s, c) = (k as f32 * 0.3927).sin_cos();
+                let (s, c) = (k as f32 * std::f32::consts::FRAC_PI_8).sin_cos();
                 let h = p.tanah(a.pos.x + c * (30.0 + (k / 16) as f32 * 30.0), a.pos.z + s * (30.0 + (k / 16) as f32 * 30.0)).max(0.0);
                 (lo, hi) = (lo.min(h), hi.max(h));
             }

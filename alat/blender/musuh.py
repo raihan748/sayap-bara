@@ -1,4 +1,4 @@
-"""13 musuh kecil dan 4 bos. Semua koordinat di sini koordinat game: x kanan, y atas, z depan (muka)."""
+"""14 musuh kecil dan 4 bos. Semua koordinat di sini koordinat game: x kanan, y atas, z depan (muka)."""
 import os
 import sys
 
@@ -313,6 +313,40 @@ def pariinduk(R):
         R.bola((x, -.17, z), r * .9, UNGU, 5, 3, pijar=.6)
 
 
+def kawanan(R):
+    """Satu gagak abu; belasan ekor terbang melingkar menjadi satu Kawanan. Bulu ujungnya masih membara."""
+    ABU, ABU_TUA, BARA_ = linear("#5a5366"), linear("#2a2536"), linear("#ff8a34")
+    R.pipa([(0, .02, .52), (0, .04, .34), (0, 0, .08), (0, -.02, -.24), (0, .02, -.5)], [.09, .15, .2, .13, .05], lambda t: campur(ABU, ABU_TUA, t), 6)
+    R.bola((0, .1, .56), (.14, .14, .16), ABU_TUA, 6, 4)
+    R.pipa([(0, .1, .66), (0, .07, .84), (0, 0, .95)], [.07, .045, 0], EMAS, 4)
+    for s in (-1, 1):
+        R.bola((s * .09, .15, .63), .04, MATA, 4, 2, pijar=1.0)
+    # jambul abu yang tersapu ke belakang
+    for x, t in ((-.04, .17), (.04, .22)):
+        R.pipa([(x, .2, .54), (x * 1.6, .2 + t * .6, .4), (x * 2.0, .2 + t, .24)], [.035, .025, 0], ABU_TUA, 3)
+    for s in (-1, 1):
+        # lengan sayap, lalu bulu satu per satu
+        R.pipa([(s * .12, .06, .16), (s * .45, .12, .26), (s * .8, .1, .16)], [.075, .055, .03], ABU, 4)
+        for k in range(6):
+            u = k / 5
+            p = Vector((s * (.24 + .58 * u), .1, .2 + .05 * math.sin(u * 3.1)))
+            q = p + Vector((s * (.02 + .42 * u * u), -.02, -.44 - .16 * math.sin(u * 3.1) + .3 * u * u))
+            n = Vector(((q - p).z, 0, -(q - p).x)).normalized() * .062
+            m = p.lerp(q, .62)
+            R.muka([B(p - n * .8), B(m - n), B(m + n), B(p + n * .8)], [ABU, ABU_TUA, ABU_TUA, ABU])
+            R.muka([B(m + n), B(m - n), B(q)], [ABU_TUA, ABU_TUA, BARA_], pijar=.55)
+            R.muka([B(p + n * .8), B(m + n), B(m - n), B(p - n * .8)], [ABU, ABU_TUA, ABU_TUA, ABU])
+            R.muka([B(q), B(m - n), B(m + n)], [BARA_, ABU_TUA, ABU_TUA], pijar=.55)
+    for k in range(-2, 3):
+        d = Vector((k * .09, .02, -.86 + abs(k) * .05))
+        M = [B(p) for p in ((k * .02 - .03, .02, -.42), (d.x - .045, .02 + abs(k) * .01, d.z + .1), (d.x, .02, d.z), (d.x + .045, .02 + abs(k) * .01, d.z + .1), (k * .02 + .03, .02, -.42))]
+        R.muka(M, ABU_TUA)
+        R.muka(M[::-1], ABU_TUA)
+    # retak bara di dada
+    for s in (-1, 1):
+        R.pipa([(s * .05, -.1, .34), (s * .11, -.14, .16), (s * .06, -.17, 0)], [.006, .02, 0], BARA_, 3, pijar=1.0)
+
+
 # --- bos ---
 
 def akarmurka(R):
@@ -464,7 +498,7 @@ def kidungbeku(R):
 
 
 DAFTAR = [("bayang", bayang), ("kembar", kembar), ("pelontar", pelontar), ("perisai", perisai), ("penyelam", penyelam), ("pengikat", pengikat),
-          ("penyanyi", penyanyi), ("cermin", cermin), ("penelan", penelan), ("ranjau", ranjau), ("ubur", ubur), ("topeng", topeng_), ("pariinduk", pariinduk),
+          ("penyanyi", penyanyi), ("cermin", cermin), ("penelan", penelan), ("ranjau", ranjau), ("ubur", ubur), ("topeng", topeng_), ("pariinduk", pariinduk), ("kawanan", kawanan),
           ("akarmurka", akarmurka), ("watumurka", watumurka), ("penelankapal", penelankapal), ("kidungbeku", kidungbeku)]
 
 

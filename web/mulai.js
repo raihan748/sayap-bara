@@ -47,6 +47,10 @@ id('kanvas').addEventListener('webglcontextlost', e => {
   gagal('Kartu grafis berhenti merespons. Tutup tab lain yang berat, lalu muat ulang.');
 });
 window.addEventListener('sb-gagal', e => gagal('Permainan terhenti karena gambarnya gagal dibuat. Muat ulang untuk mencoba lagi.', e.detail));
+// panik di dalam wasm mematikan putaran bingkai; tanpa ini pemain hanya melihat gambar beku
+window.addEventListener('error', e => {
+  if (e.error instanceof WebAssembly.RuntimeError) gagal('Permainan terhenti karena kesalahan. Muat ulang untuk melanjutkan dari simpanan terakhir.');
+});
 
 // pesan antarpintu tidak diperlambat browser saat tab di latar belakang, tidak seperti pewaktu dan bingkai
 const pintu = new MessageChannel();
@@ -60,16 +64,26 @@ async function pasang(nama, blob) {
   else sb.pasang_gambar(nama.slice(0, -5), await createImageBitmap(blob, hemat && NANTI[nama] && nama.endsWith('_warna.webp') ? { ...olah, resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' } : olah));
 }
 
+/** Unduhan di tengah permainan: sinyal yang putus sebentar dicoba lagi sampai sekitar satu menit. */
+async function ambilSabar(berkas) {
+  for (let coba = 0; ; coba++) {
+    try {
+      const r = await fetch(new URL(berkas, import.meta.url));
+      if (!r.ok) throw new Error(`${berkas}: ${r.status}`);
+      return await r.blob();
+    } catch (galat) {
+      if (coba >= 5) throw galat;
+      await new Promise(r => setTimeout(r, 2000 * 2 ** coba));
+    }
+  }
+}
+
 // naga baru: tubuhnya diunduh diam-diam, sementara itu ia memakai tubuh Bara
 window.addEventListener('sb-model', async e => {
   for (const nama of [`${e.detail}_warna.webp`, `${e.detail}_tinggi.webp`, `${e.detail}_arah.webp`, `${e.detail}.sbm`]) {
     const a = NANTI[nama];
     if (!a) continue;
-    try {
-      const r = await fetch(new URL(a[0], import.meta.url));
-      if (!r.ok) throw new Error(`${a[0]}: ${r.status}`);
-      await pasang(nama, await r.blob());
-    } catch (galat) { console.warn('Model belum terunduh', galat); }
+    try { await pasang(nama, await ambilSabar(a[0])); } catch (galat) { console.warn('Model belum terunduh', galat); }
   }
 });
 window.addEventListener('sb-ekspor', async e => {

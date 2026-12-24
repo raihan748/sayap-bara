@@ -86,8 +86,12 @@ impl Dunia {
                 butir(keluar, Papan::Percik, p.pos, k.kecepatan, 10.0, 8, 0.4, 0.8, 0.0, warna(p.unsur, 1.0));
                 return false;
             }
+            // pecahan arang berputar di dalam bola nyalanya
+            let putaran = Quat::from_rotation_arc(Vec3::Z, p.vel.normalize_or(Vec3::Z)) * Quat::from_rotation_z(p.umur * 9.0);
+            let [r, g, b, _] = warna(p.unsur, 1.0);
+            keluar.gambar.push(Gambar::Benda { jenis: Benda::Peluru, pos: p.pos, putaran, skala: Vec3::splat(p.jari * 1.35), warna: [0.45 + r * 0.55, 0.45 + g * 0.55, 0.45 + b * 0.55, 1.0], nyala: 1.0 });
             keluar.gambar.push(Gambar::Bola { jenis: Bola::Peluru, pos: p.pos, jari: p.jari, warna: warna(p.unsur, 1.0), nyala: 0.9 });
-            keluar.gambar.push(Gambar::Papan { jenis: Papan::Cahaya, pos: p.pos, jari: p.jari * 2.4, putar: p.umur, warna: warna(p.unsur, 0.45), nyala: 0.7 });
+            keluar.gambar.push(Gambar::Papan { jenis: Papan::Cahaya, pos: p.pos, jari: p.jari * 2.4, putar: p.umur, warna: warna(p.unsur, 0.3), nyala: 0.7 });
             p.umur > 0.0 && p.pos.y > k.medan.lantai(p.pos.x, p.pos.z, p.pos.y).tinggi
         });
         self.peluru = daftar;
@@ -175,7 +179,7 @@ impl Tempur {
                 .dunia
                 .musuh
                 .iter()
-                .filter(|m| m.hidup && m.pos.distance(mulut) < JANGKAU && !kena.iter().any(|x| x.0 == m.nomor))
+                .filter(|m| m.hidup && m.pingsan <= 0.0 && m.pos.distance(mulut) < JANGKAU && !kena.iter().any(|x| x.0 == m.nomor))
                 .min_by(|a, b| a.pos.distance_squared(mulut).total_cmp(&b.pos.distance_squared(mulut)))
                 .map(|m| (m.nomor, m.pos));
             if let Some((n, p)) = lain {
@@ -311,7 +315,7 @@ impl Tempur {
                 let n = self.sasaran.unwrap_or(0);
                 self.dunia.lontarkan(mulut, arah * 100.0 + k.kecepatan, n, dmg * 3.0, 24.0, u);
             }
-            JenisKeahlian::Perisai => self.perisai = (4.0 * kuat).min(7.0),
+            JenisKeahlian::Perisai => self.perisai = self.perisai.max((4.0 * kuat).min(7.0)),
             JenisKeahlian::Sembuh => {
                 let aktif = self.aktif as usize;
                 for (i, a) in self.regu.iter_mut().enumerate() {

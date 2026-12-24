@@ -1,5 +1,5 @@
 use crate::dengar;
-use crate::irama::{Irama, Saran};
+use crate::irama::{Irama, mutu_sesudah};
 use crate::kendali::{Aksi, Kendali};
 use crate::laga::{Laga, Lingkup, MasukanLaga, Minta};
 use crate::papan::{self, Layar, Papan};
@@ -57,6 +57,8 @@ pub struct Permainan {
     kejadian: Vec<Kejadian>,
     /// Mutu dipilih lewat alamat halaman, jadi tidak diubah otomatis.
     mutu_tetap: bool,
+    /// Mutu di setelan yang terakhir diterapkan, 0 otomatis.
+    mutu_pilihan: u8,
     ukuran_css: (i32, i32),
     /// Dipilih lewat alamat halaman; tanpa itu, permainan menyambung dari adegan pembuka.
     adegan: Option<String>,
@@ -171,6 +173,7 @@ impl Permainan {
             irama: Irama::default(),
             kejadian: vec![],
             mutu_tetap: mutu.is_some(),
+            mutu_pilihan: 0,
             ukuran_css: (0, 0),
             adegan: cari.get("adegan"),
             jam_tetap: jam.is_some(),
@@ -199,9 +202,12 @@ impl Permainan {
         let s = self.laga.simpan().setelan;
         self.suara.keras(s.musik, s.bunyi);
         self.kamera.guncangan = if s.kurangi_guncang { 0.0 } else { 1.0 };
-        if !self.mutu_tetap && s.mutu > 0 {
-            self.pelukis.mutu = Mutu::dari(s.mutu as u32);
+        if !self.mutu_tetap && s.mutu != self.mutu_pilihan {
+            // kembali ke otomatis: mulai lagi dari tengah dan biarkan kelancaran yang menentukan
+            self.pelukis.mutu = if s.mutu > 0 { Mutu::dari(s.mutu as u32) } else { Mutu::Sedang };
+            self.irama = Irama::default();
         }
+        self.mutu_pilihan = s.mutu;
         self.papan.setelan(&s);
     }
 
@@ -243,7 +249,7 @@ impl Permainan {
                     self.kamera.lompat(hadap);
                 }
                 Minta::GantiSifat => {
-                    self.naga.ganti_sifat(sb_isi::naga(self.laga.id()).sifat);
+                    self.naga.ganti_sifat(self.laga.sifat());
                     // potret formasi bisa bertambah: baca ulang letak tombol
                     self.ukuran_css = (0, 0);
                 }
@@ -286,6 +292,7 @@ impl Permainan {
         }
         for a in semua {
             match a {
+                AksiUi::Buka(LayarUi::ApiUnggun(_)) => self.menu = LayarUi::ApiUnggun(self.laga.cerita.hampir()),
                 AksiUi::Buka(l) => self.menu = l,
                 AksiUi::Tutup => self.menu = LayarUi::Tidak,
                 AksiUi::Ekspor => kirim_peristiwa("sb-ekspor", &self.laga.cerita.tulis()),
@@ -300,6 +307,10 @@ impl Permainan {
                         self.terapkan_setelan();
                     }
                     self.dengan_laga(|g, l| g.aksi(&a, l));
+                    if matches!(a, AksiUi::MulaiMisi(_) | AksiUi::UlangiMisi | AksiUi::MulaiMenara | AksiUi::MulaiGerhana) {
+                        // langsung terbang, tidak perlu menutup menu dulu
+                        self.menu = LayarUi::Tidak;
+                    }
                     self.turuti();
                 }
             }
@@ -312,6 +323,7 @@ impl Permainan {
     fn mulai_ulang(&mut self, s: Simpanan) {
         let n = s.pulau;
         self.laga = Laga::baru(s);
+        self.hasil = None;
         self.terapkan_setelan();
         self.pindah_pulau(n);
         self.segarkan_menu();
@@ -492,10 +504,9 @@ impl Permainan {
     }
 
     fn atur_irama(&mut self, selang: f32) {
-        match self.irama.catat(selang) {
-            Some(Saran::TurunkanMutu) if !self.mutu_tetap => self.pelukis.mutu = Mutu::Rendah,
-            Some(Saran::Pulihkan(_)) if !self.mutu_tetap => self.pelukis.mutu = Mutu::Sedang,
-            _ => {}
+        let saran = self.irama.catat(selang);
+        if !self.mutu_tetap {
+            self.pelukis.mutu = mutu_sesudah(self.pelukis.mutu, self.laga.simpan().setelan.mutu, saran);
         }
     }
 
@@ -536,7 +547,7 @@ impl Permainan {
                     if mau != self.nomor_pulau() && self.adegan.is_none() {
                         return self.pindah_pulau(mau);
                     }
-                    self.naga.ganti_sifat(sb_isi::naga(self.laga.id()).sifat);
+                    self.naga.ganti_sifat(self.laga.sifat());
                     self.dengan_laga(Laga::masuk);
                     if let Some(p) = sb_isi::PULAU.get(self.nomor_pulau() as usize) {
                         self.papan.warta(&format!("{}. {}", p.nama, p.adat));

@@ -11,7 +11,7 @@ use glam::{Vec2, Vec3};
 use sb_kontrak::isi::{DataMisi, JenisMusuh, JenisTitik};
 use sb_kontrak::tempur::*;
 use sb_kontrak::ui::AksiUi;
-use sb_kontrak::{Gambar, Simpanan};
+use sb_kontrak::{Gambar, SifatNaga, Simpanan};
 
 /// Level pemain jalur cerita saat baru masuk tiap pulau, sekaligus level musuhnya.
 const MASUK: [u8; 7] = [1, 7, 12, 16, 20, 24, 28];
@@ -75,7 +75,8 @@ impl Cerita {
         let mut tumbang = false;
         for e in k.kejadian {
             match *e {
-                KejadianTempur::MusuhMati { xp, .. } => {
+                KejadianTempur::MusuhMati { jenis, xp, .. } => {
+                    self.simpan.album_musuh |= 1u32.checked_shl(jenis as u32).unwrap_or(0);
                     self.beri_xp(xp, keluar);
                     self.catat_harian(sb_isi::aturan::Tugas::Kalahkan, 1);
                     if let Some(j) = &mut self.jalan {
@@ -138,15 +139,41 @@ impl Cerita {
     pub fn regu(&self) -> [Option<Petarung>; 3] {
         self.simpan.formasi.map(|id| id.and_then(|id| self.petarung(id)))
     }
+    /// Sifat terbang naga ini sesudah latihan penunggang dan Menara Angin.
+    pub fn sifat(&self, id: u8) -> SifatNaga {
+        let mut s = sb_isi::naga(id).sifat;
+        let angin = self.simpan.bangunan[3];
+        s.belok *= 1.0 + 0.03 * self.simpan.penunggang[0] as f32;
+        if angin >= 1 {
+            s.stamina *= 1.25;
+        }
+        if angin >= 2 {
+            s.angkat *= 1.12;
+        }
+        if angin >= 3 {
+            s.laju *= 1.06;
+        }
+        s
+    }
+    /// Pengaruh Balai Gamelan pada pamungkas: laju isi meter, meter awal 0..100, dan kekuatan jurus.
+    pub fn gamelan(&self) -> (f32, f32, f32) {
+        let t = self.simpan.bangunan[4];
+        (if t >= 1 { 1.25 } else { 1.0 }, if t >= 3 { 35.0 } else { 0.0 }, if t >= 2 { 1.15 } else { 1.0 })
+    }
     pub fn tujuan(&self) -> InfoTujuan {
         self.info.clone()
     }
     pub fn misi_jalan(&self) -> Option<u8> {
         self.jalan.as_ref().map(|j| j.id)
     }
-    /// Naga liar yang sedang berkeliling di dekat sarangnya, untuk digambar sebagai naga.
-    pub fn naga_liar(&self) -> Option<(u8, Vec3)> {
-        self.sisi.liar
+    /// Sedang mendaki Menara Seribu Sayap.
+    pub fn di_menara(&self) -> bool {
+        self.sesi.menara.is_some()
+    }
+
+    /// Naga liar yang sedang berkeliling di dekat sarangnya, untuk digambar sebagai naga: nomor, letak, arah hadap.
+    pub fn naga_liar(&self) -> &[(u8, Vec3, f32)] {
+        &self.sisi.liar
     }
     /// Jurus dipakai: catat di album dan ikatan. Mengembalikan benar bila ini pertama kalinya.
     pub fn catat_ulti(&mut self, id: u8) -> bool {
@@ -172,11 +199,16 @@ impl Cerita {
     }
 
     fn pergi_pulau(&mut self, p: u8, keluar: &mut Vec<PerintahCerita>) {
-        if p > self.simpan.pulau_terbuka || p > 6 || p == self.simpan.pulau {
+        if p == self.simpan.pulau {
+            return warta(keluar, "Kamu sudah berada di pulau itu.");
+        }
+        if p > self.simpan.pulau_terbuka || p > 6 {
             return warta(keluar, "Pulau itu belum bisa didatangi.");
         }
         self.simpan.pulau = p;
-        (self.jalan, self.ajak, self.sesi.menara, self.jeda) = (None, None, None, 3.0);
+        self.akhiri_menara(keluar);
+        self.sisi.lepas();
+        (self.jalan, self.ajak, self.jeda) = (None, None, 3.0);
         keluar.extend([PerintahCerita::BersihkanMusuh, PerintahCerita::PindahPulau(p), PerintahCerita::Simpan]);
     }
 

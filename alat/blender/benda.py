@@ -382,7 +382,87 @@ def perahu(R):
     R.lempeng([(0, .96, .12), (0, .42, .56), (0, .42, .14)], (.015, 0, 0), MERAH)
 
 
-BENDA = [(f.__name__, f) for f in (tombak, kristal, batu, stupa, candi, pohon, akar, lentera, tulang, gong, peti, telur, gerbang, menara, orang, perahu, wulan, raka)]
+def pelita(R):
+    """Pelita terbang: kertas minyak bermotif tumpal, rangka bambu, sumbu menyala di mulut bawahnya."""
+    KERTAS, KERTAS_TUA, BINGKAI = linear("#fff1cf"), linear("#f0b35a"), linear("#b8321c")
+    n, prof = 10, [(.29, .02), (.355, .24), (.41, .52), (.40, .78), (.29, .97), (.12, 1.05), (0, 1.065)]
+    ring = lambda r, y: [Vector((r * math.cos(k / n * math.tau), y, r * math.sin(k / n * math.tau))) for k in range(n)]
+    P = [ring(*p) for p in prof[:-1]]
+    ujung = Vector((0, prof[-1][1], 0))
+
+    def kulit(titik, warna):
+        """Satu muka kertas yang menghadap keluar."""
+        M = [B(p) for p in titik]
+        a, b, c = M[0], M[1], M[2]
+        tengah = sum(M, Vector()) / len(M)
+        luar = Vector((tengah.x, tengah.y, (tengah.z - .5) * .6))
+        if (b - a).cross(c - a).dot(luar) < 0:
+            M, warna = M[::-1], warna[::-1]
+        R.muka(M, warna, licin=True)
+
+    for i, (a, b) in enumerate(zip(P, P[1:])):
+        for k in range(n):
+            q = (k + 1) % n
+            if i in (0, 3):
+                # tumpal: segitiga merah berdiri di mulut dan menggantung di bahu
+                s = (a[k].lerp(a[q], .5), b[k].lerp(b[q], .5))
+                if i == 0:
+                    kulit([a[k], a[q], s[1]], [BINGKAI] * 3)
+                    kulit([a[k], s[1], b[k]], [KERTAS_TUA] * 3)
+                    kulit([a[q], b[q], s[1]], [KERTAS_TUA] * 3)
+                else:
+                    kulit([b[k], s[0], b[q]], [BINGKAI] * 3)
+                    kulit([a[k], s[0], b[k]], [KERTAS] * 3)
+                    kulit([s[0], a[q], b[q]], [KERTAS] * 3)
+            else:
+                w = KERTAS if i < 4 else BINGKAI
+                kulit([a[k], a[q], b[q], b[k]], [w] * 4)
+    for k in range(n):
+        kulit([P[-1][k], P[-1][(k + 1) % n], ujung], [BINGKAI, BINGKAI, EMAS])
+    # titik di sambungan disatukan supaya kertasnya melengkung halus; warnanya milik tiap muka, jadi motifnya tetap tajam
+    bmesh.ops.remove_doubles(R.bm, verts=R.bm.verts[:], dist=1e-4)
+    # sisi dalam: menghadap ke api, selalu terang
+    D = [[Vector((p.x * .96, p.y, p.z * .96)) for p in ring(*prof[j])] for j in (0, 2, 4)]
+    for a, b in zip(D, D[1:]):
+        for k in range(n):
+            q = (k + 1) % n
+            M = [B(p) for p in (a[k], a[q], b[q], b[k])]
+            if (M[1] - M[0]).cross(M[2] - M[0]).dot(Vector((M[0].x, M[0].y, 0))) > 0:
+                M = M[::-1]
+            R.muka(M, KERTAS, pijar=.6, licin=True)
+    M = [B(p) for p in D[-1]]
+    f = R.muka(M, KERTAS, pijar=.6)
+    f.normal_update()
+    if f.normal.z > 0:
+        f.normal_flip()
+    # gelang bambu, kawat silang, dan sumbunya
+    R.cincin((0, .02, 0), .29, .018, KAYU_, n, 3, tegak=False)
+    for a in (0, math.pi / 2):
+        c, s = math.cos(a) * .28, math.sin(a) * .28
+        R.pipa([(-c, .02, -s), (c, .02, s)], .008, KAYU_TUA_, 3)
+    R.pipa([(0, .0, 0), (0, .07, 0)], [.07, .06], KAYU_TUA_, 5)
+    R.pipa([(0, .06, 0), (0, .15, 0), (0, .34, 0)], [.05, .085, 0], MATA, 5, pijar=1.0)
+    # rumbai janur di empat sudut mulutnya
+    for k in range(4):
+        a = (k + .5) / 4 * math.tau
+        c, s = math.cos(a) * .29, math.sin(a) * .29
+        R.lempeng([(c - s * .05, .01, s + c * .05), (c + s * .05, .01, s - c * .05), (c * 1.04, -.09, s * 1.04)], (c * .02, 0, s * .02), EMAS if k % 2 else BINGKAI)
+
+
+def peluru(R):
+    """Pecahan arang yang dilontarkan musuh: runcing ke depan, retaknya membara. Berpusat di titik asal."""
+    ARANG, ARANG_TUA = linear("#4a4252"), linear("#241f2c")
+    for x, y, a, p, r in ((0, 0, 0, 1.0, .30), (.17, .08, .5, .62, .17), (-.16, .1, 2.4, .56, .16), (.02, -.18, 4.3, .66, .17)):
+        c = Vector((x, y, -.12 * (a > 0)))
+        ring = [c + Vector((math.cos(k / 5 * math.tau + a) * r * (1 + .22 * math.sin(k * 2.3 + a)), math.sin(k / 5 * math.tau + a) * r, .08 * math.sin(k * 1.7))) for k in range(5)]
+        R.rangkai([[c - Vector((0, 0, p * .55))], ring, [c + Vector((x * .3, y * .3, p * .8))]], lambda t: campur(ARANG_TUA, ARANG, t), BATU)
+    for k in range(3):
+        a = k / 3 * math.tau + .4
+        c, s = math.cos(a), math.sin(a)
+        R.pipa([(c * .1, s * .1, .56), (c * .25, s * .25, .22), (c * .33, s * .31, .02), (c * .2, s * .2, -.3)], [0, .035, .05, 0], PUTIH, 3, pijar=1.0)
+
+
+BENDA = [(f.__name__, f) for f in (tombak, kristal, batu, stupa, candi, pohon, akar, lentera, tulang, gong, peti, telur, gerbang, menara, orang, perahu, wulan, raka, pelita, peluru)]
 
 if __name__ == "__main__":
     ekspor("benda", BENDA, .35)

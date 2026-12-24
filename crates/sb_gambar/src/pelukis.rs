@@ -10,7 +10,7 @@ use crate::naga::Naga;
 use crate::pasca::{Akhir, Pasca};
 use crate::pohon::Hutan;
 use crate::rumah::Desa;
-use crate::sosok::SosokGpu;
+use crate::sosok::{Pandang, SosokGpu};
 use crate::tokoh::TokohGpu;
 use crate::suasana::Suasana;
 use crate::tekstur;
@@ -150,7 +150,12 @@ impl Pelukis {
         match nama {
             "pohon" => self.hutan.pasang(&self.gl, &m),
             "rumah" | "adat" => self.desa.pasang(&self.gl, &m),
-            "benda" | "musuh" => self.sosok.pasang(&self.gl, nama, &m),
+            "benda" | "musuh" => {
+                if nama == "benda" {
+                    self.cahaya.pasang(&self.gl, m.cari("pelita")?)?;
+                }
+                self.sosok.pasang(&self.gl, nama, &m)
+            }
             _ if crate::tokoh::milik(nama) => self.tokoh.pasang(&self.gl, nama, &m),
             _ => self.naga.pasang(&self.gl, nama, &m),
         }
@@ -313,7 +318,7 @@ impl Pelukis {
             unsafe { gl.blend_func(glow::ONE, glow::ONE_MINUS_SRC_ALPHA) };
             let remang = halus(0.34, 0.06, s.matahari.y);
             let banyak = if self.mutu == Mutu::Rendah { [150, 70] } else { [320, 150] };
-            self.cahaya.gambar_butir(gl, a.kam, &a.pelita, 0.18 + 0.82 * remang, banyak, self.mutu != Mutu::Rendah, &self.hitung);
+            self.cahaya.gambar_butir(gl, a.kam.extend(a.waktu), 1.0 / h.max(1) as f32, &Pandang::baru(a.lihat, a.fov), &a.pelita, 0.18 + 0.82 * remang, banyak, self.mutu != Mutu::Rendah, &self.hitung);
             if a.naga.is_some() {
                 self.cahaya.gambar_pita(gl, a.kam, a.waktu, a.pita[1], a.pita[0], &self.hitung);
             }

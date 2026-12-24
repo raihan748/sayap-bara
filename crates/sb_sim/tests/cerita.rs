@@ -238,3 +238,222 @@ fn pertumbuhan_menara_dan_saran() {
     assert!(c.simpan.menara_tertinggi > 10);
     assert!(c.regu()[0].as_ref().unwrap().serang > regu[0].as_ref().unwrap().serang);
 }
+
+/// Dunia kecil yang menuruti perintah cerita: musuh muncul, dihapus, dan pemain dipindahkan.
+struct Dunia<'a> {
+    c: Cerita,
+    medan: &'a Pulau,
+    pos: Vec3,
+    hidup: usize,
+    waktu: f32,
+    keluar: Vec<PerintahCerita>,
+    gambar: Vec<sb_kontrak::Gambar>,
+}
+
+impl<'a> Dunia<'a> {
+    fn baru(c: Cerita, medan: &'a Pulau, pos: Vec3) -> Self {
+        Self { c, medan, pos, hidup: 0, waktu: 0.0, keluar: vec![], gambar: vec![] }
+    }
+    fn turuti(&mut self, mulai: usize) {
+        for p in &self.keluar[mulai..] {
+            match p {
+                PerintahCerita::Munculkan { .. } | PerintahCerita::MunculkanBos { .. } => self.hidup += 1,
+                PerintahCerita::BersihkanMusuh => self.hidup = 0,
+                PerintahCerita::Letakkan { pos, .. } => self.pos = *pos,
+                _ => {}
+            }
+        }
+    }
+    fn langkah(&mut self, dt: f32, kejadian: &[KejadianTempur]) {
+        self.waktu += dt;
+        let n = self.keluar.len();
+        self.gambar.clear();
+        let k = KonteksCerita { waktu: self.waktu, musuh_hidup: self.hidup, ..konteks(self.medan, self.pos, kejadian) };
+        self.c.langkah(dt, &k, &mut self.keluar, &mut self.gambar);
+        self.turuti(n);
+    }
+    fn tunggu(&mut self, detik: f32) {
+        for _ in 0..(detik / 0.1) as usize {
+            self.langkah(0.1, &[]);
+        }
+    }
+    fn aksi(&mut self, a: AksiUi) {
+        let n = self.keluar.len();
+        let k = KonteksCerita { waktu: self.waktu, musuh_hidup: self.hidup, ..konteks(self.medan, self.pos, &[]) };
+        self.c.aksi(&a, &k, &mut self.keluar);
+        self.turuti(n);
+    }
+    fn hitung(&self, f: impl Fn(&PerintahCerita) -> bool) -> usize {
+        self.keluar.iter().filter(|p| f(p)).count()
+    }
+}
+
+const fn titik(jenis: JenisTitik, nomor: u8, x: f32, z: f32) -> Titik {
+    Titik { jenis, nomor, pos: Vec3::new(x, 0.0, z), jari: 20.0 }
+}
+
+const HADIAH: Hadiah = Hadiah { xp: 10, sisik: 10, inti: None, naga: None, pusaka: None };
+
+const fn misi_uji(tujuan: &'static [Tujuan]) -> DataMisi {
+    DataMisi { pulau: 0, nama: "Uji", ringkas: "", buka: &[], tujuan, sela: &[], tutup: &[], hadiah: HADIAH }
+}
+
+fn regu_serang(c: &Cerita) -> f32 {
+    c.regu()[0].as_ref().unwrap().serang
+}
+
+#[test]
+fn bos_yang_terhapus_muncul_lagi() {
+    static D: &[DataMisi] = &[misi_uji(&[Tujuan::Bos { bos: 0, teks: "bos" }])];
+    let medan = Pulau(vec![titik(JenisTitik::Sarang, 0, 0.0, 200.0)], vec![]);
+    let mut d = Dunia::baru(Cerita::dengan_misi(Simpanan::default(), D), &medan, Vec3::new(0.0, 40.0, 0.0));
+    d.tunggu(8.0);
+    let bos = |p: &PerintahCerita| matches!(p, PerintahCerita::MunculkanBos { .. });
+    assert_eq!(d.hitung(bos), 1);
+    // hal lain menghapus semua musuh, termasuk bosnya
+    d.hidup = 0;
+    d.tunggu(10.0);
+    assert_eq!(d.hitung(bos), 2, "misi bos buntu");
+    d.langkah(0.1, &[KejadianTempur::BosKalah(0)]);
+    assert!(d.c.simpan.tamat);
+}
+
+#[test]
+fn memulai_misi_tidak_menghadiahi_menara_yang_belum_direbut() {
+    static D: &[DataMisi] = &[misi_uji(&[Tujuan::Ke { di: (JenisTitik::Warga, 0), teks: "ke" }])];
+    let medan = Pulau(vec![titik(JenisTitik::Menara, 0, 0.0, 0.0), titik(JenisTitik::Warga, 0, 800.0, 0.0)], vec![]);
+    let mut d = Dunia::baru(Cerita::dengan_misi(Simpanan::default(), D), &medan, Vec3::new(0.0, 40.0, 0.0));
+    d.tunggu(5.0);
+    assert!(d.hidup > 0, "penjaga menara tidak muncul");
+    d.aksi(AksiUi::MulaiMisi(0));
+    d.tunggu(5.0);
+    assert!(d.c.simpan.titik.is_empty(), "menara menyala tanpa pertarungan");
+}
+
+#[test]
+fn pergi_dari_menara_mengembalikan_kekuatan() {
+    static D: &[DataMisi] = &[misi_uji(&[Tujuan::Ke { di: (JenisTitik::Warga, 0), teks: "ke" }])];
+    let medan = Pulau(vec![titik(JenisTitik::Warga, 0, 5000.0, 0.0)], vec![]);
+    for keluar in [AksiUi::MulaiMisi(0), AksiUi::PergiPulau(1), AksiUi::MulaiGerhana] {
+        let s = Simpanan { tamat: true, misi_selesai: vec![0], pulau_terbuka: 6, ..Default::default() };
+        let mut d = Dunia::baru(Cerita::dengan_misi(s, D), &medan, Vec3::new(0.0, 40.0, 0.0));
+        d.aksi(AksiUi::MulaiMenara);
+        for _ in 0..1200 {
+            d.hidup = 0;
+            d.langkah(0.1, &[]);
+        }
+        let kuat = regu_serang(&d.c);
+        d.aksi(keluar.clone());
+        let polos = Cerita::dengan_misi(Simpanan { naga: d.c.simpan.naga.clone(), ..Default::default() }, D);
+        assert!(kuat > regu_serang(&polos) * 1.05, "menara tidak memberi berkah");
+        assert!((regu_serang(&d.c) - regu_serang(&polos)).abs() < 0.01, "berkah menara terbawa sesudah {keluar:?}");
+        assert_eq!(d.hitung(|p| matches!(p, PerintahCerita::Hasil(h) if h.judul.contains("Menara"))), 1, "hasil pendakian hilang sesudah {keluar:?}");
+    }
+}
+
+#[test]
+fn memilih_misi_membatalkan_keberangkatan_otomatis() {
+    static D: &[DataMisi] = &[misi_uji(&[Tujuan::Ke { di: (JenisTitik::Warga, 0), teks: "ke" }]), DataMisi { pulau: 1, ..misi_uji(&[Tujuan::Ke { di: (JenisTitik::Warga, 0), teks: "ke" }]) }];
+    let medan = Pulau(vec![titik(JenisTitik::Warga, 0, 0.0, 0.0)], vec![]);
+    let mut d = Dunia::baru(Cerita::dengan_misi(Simpanan::default(), D), &medan, Vec3::new(0.0, 40.0, 0.0));
+    d.tunggu(5.0);
+    assert_eq!(d.c.simpan.misi_selesai, [0]);
+    d.pos = Vec3::new(3000.0, 40.0, 0.0);
+    d.aksi(AksiUi::MulaiMisi(0));
+    d.tunggu(15.0);
+    assert_eq!(d.hitung(|p| matches!(p, PerintahCerita::PindahPulau(_))), 0, "pemain diseret pergi di tengah misi");
+    assert_eq!(d.c.misi_jalan(), Some(0));
+}
+
+#[test]
+fn gerbang_terakhir_di_detik_terakhir_tetap_menang() {
+    static D: &[DataMisi] = &[misi_uji(&[Tujuan::Gerbang { nomor: 0, detik: 5.0, teks: "g" }])];
+    let medan = Pulau(vec![], vec![Vec3::new(0.0, 40.0, 0.0), Vec3::new(0.0, 40.0, 500.0)]);
+    let mut d = Dunia::baru(Cerita::dengan_misi(Simpanan::default(), D), &medan, Vec3::new(0.0, 40.0, -300.0));
+    d.tunggu(3.0);
+    d.pos = medan.1[0];
+    d.langkah(0.1, &[]);
+    d.pos = Vec3::new(0.0, 40.0, 250.0);
+    while d.c.tujuan().sisa.unwrap() > 0.11 {
+        d.langkah(0.1, &[]);
+    }
+    d.pos = medan.1[1];
+    d.langkah(0.2, &[]);
+    assert_eq!(d.c.simpan.misi_selesai, [0]);
+    assert_eq!(d.hitung(|p| matches!(p, PerintahCerita::Letakkan { .. })), 0, "sudah sampai tetapi dikembalikan ke awal");
+}
+
+#[test]
+fn musuh_yang_dikalahkan_tercatat_di_album() {
+    let medan = Pulau(vec![], vec![]);
+    let mut d = Dunia::baru(Cerita::dengan_misi(Simpanan::default(), &[]), &medan, Vec3::ZERO);
+    assert_eq!(d.c.simpan.album_musuh, 0);
+    d.langkah(0.1, &[KejadianTempur::MusuhMati { jenis: JenisMusuh::Ubur, pos: Vec3::ZERO, xp: 1 }]);
+    let i = sb_isi::MUSUH.iter().position(|m| m.jenis == JenisMusuh::Ubur).unwrap();
+    assert_eq!(d.c.simpan.album_musuh, 1 << i);
+}
+
+/// Sarang naga yang berdekatan tidak boleh saling menghapus kemajuan.
+#[test]
+fn naga_liar_bisa_dijinakkan_walau_sarangnya_berdekatan() {
+    for pulau in 0..7u8 {
+        let nomor: Vec<u8> = (0..4).filter(|n| sb_isi::NAGA.iter().any(|d| d.dapat == CaraDapat::Jinak { pulau, nomor: *n })).collect();
+        let medan = Pulau(nomor.iter().map(|n| titik(JenisTitik::SarangNaga, *n, *n as f32 * 400.0, 0.0)).collect(), vec![]);
+        for n in &nomor {
+            let s = Simpanan { pulau, pulau_terbuka: 6, ..Default::default() };
+            let mut d = Dunia::baru(Cerita::dengan_misi(s, &[]), &medan, medan.0.iter().find(|t| t.nomor == *n).unwrap().pos);
+            let id = sb_isi::NAGA.iter().position(|x| x.dapat == CaraDapat::Jinak { pulau, nomor: *n }).unwrap() as u8;
+            for _ in 0..400 {
+                d.langkah(0.1, &[]);
+                // terbang beriringan dengan naga itu
+                if let Some((_, p, _)) = d.c.naga_liar().iter().find(|x| x.0 == id) {
+                    d.pos = *p;
+                }
+            }
+            assert!(d.c.simpan.punya(id).is_some(), "naga {id} di pulau {pulau} tidak bisa dijinakkan");
+        }
+    }
+}
+
+#[test]
+fn manfaat_bangunan_dan_latihan_nyata() {
+    let dengan = |n: usize, t: u8| {
+        let mut s = Simpanan::default();
+        s.bangunan[n] = t;
+        Cerita::dengan_misi(s, &[])
+    };
+    let polos = Cerita::dengan_misi(Simpanan::default(), &[]);
+    let nyawa = |c: &Cerita| c.regu()[0].as_ref().unwrap().nyawa_maks;
+    let awal = polos.sifat(0);
+    assert_eq!(awal, sb_isi::naga(0).sifat);
+    assert!(dengan(3, 1).sifat(0).stamina > awal.stamina * 1.2);
+    assert!(dengan(3, 2).sifat(0).angkat > awal.angkat);
+    assert!(dengan(3, 3).sifat(0).laju > awal.laju);
+    assert!(Cerita::dengan_misi(Simpanan { penunggang: [5, 0, 0], ..Default::default() }, &[]).sifat(0).belok > awal.belok * 1.1);
+    assert!(nyawa(&dengan(2, 2)) > nyawa(&polos) * 1.05);
+    assert_eq!(polos.gamelan(), (1.0, 0.0, 1.0));
+    let (laju, isi, kuat) = dengan(4, 3).gamelan();
+    assert!(laju > 1.0 && isi > 30.0 && kuat > 1.0);
+
+    // Kebun tingkat 3: satu dari tiga hadiah hari itu membawa Inti
+    let mut c = dengan(5, 3);
+    let k = konteks(&Datar, Vec3::ZERO, &[]);
+    c.masuk(&k, &mut vec![]);
+    c.simpan.harian.maju = [u16::MAX; 3];
+    for i in 0..3 {
+        c.aksi(&AksiUi::AmbilHarian(i), &k, &mut vec![]);
+    }
+    assert_eq!(c.simpan.inti.iter().sum::<u16>(), 1);
+
+    // Perpustakaan Lontar: tiang cahaya di atas peti dan sarang naga
+    let id = sb_isi::NAGA.iter().find_map(|n| if let CaraDapat::Jinak { pulau, nomor } = n.dapat { Some((pulau, nomor)) } else { None }).unwrap();
+    let medan = Pulau(vec![titik(JenisTitik::Peti, 0, 400.0, 0.0), titik(JenisTitik::SarangNaga, id.1, -400.0, 0.0)], vec![]);
+    let tiang = |t: u8| {
+        let mut s = Simpanan { pulau: id.0, pulau_terbuka: 6, ..Default::default() };
+        s.bangunan[6] = t;
+        let mut d = Dunia::baru(Cerita::dengan_misi(s, &[]), &medan, Vec3::new(0.0, 60.0, 0.0));
+        d.langkah(0.1, &[]);
+        d.gambar.iter().filter(|g| matches!(g, sb_kontrak::Gambar::Sinar { .. })).count()
+    };
+    assert_eq!([tiang(0), tiang(1), tiang(2), tiang(3)], [0, 0, 1, 2]);
+}

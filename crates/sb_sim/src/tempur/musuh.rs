@@ -33,6 +33,7 @@ pub(crate) struct Musuh {
     pub laju: f32,
     pub jari: f32,
     pub xp: u32,
+    pub level: u8,
     pub hidup: bool,
     pub keadaan: Keadaan,
     pub(super) t: f32,
@@ -99,6 +100,25 @@ impl Musuh {
         InfoMusuh { nomor: self.nomor, jenis: self.jenis, pos: self.pos, jari: self.jari, nyawa: (self.nyawa / self.maks).clamp(0.0, 1.0), unsur: self.unsur(), zirah: self.zirah() }
     }
 
+    /// Sembilan gagak abu berputar rapat, dengan jelaga dan bara yang tertinggal di antaranya.
+    fn gambar_kawanan(&self, badan: [f32; 4], bara: [f32; 4], nyala: f32, keluar: &mut Keluaran) {
+        let rapat = self.jari * if self.keadaan == Keadaan::Tanda { 0.6 } else { 1.0 };
+        let t = if self.beku > 0.0 { self.nomor as f32 } else { self.t };
+        for i in 0..9 {
+            let f = i as f32;
+            let a = t * (1.5 + 0.12 * f) + f * 2.4;
+            let pos = self.pos + Vec3::new(a.cos() * (0.45 + 0.07 * f), (a * 0.7 + f).sin() * 0.55, a.sin() * (0.45 + 0.07 * f)) * rapat;
+            // hidung mengikuti lingkarannya, badan miring ke dalam
+            let putaran = Quat::from_rotation_y(-a) * Quat::from_rotation_x((a * 0.7 + f).cos() * -0.35) * Quat::from_rotation_z(0.5);
+            keluar.gambar.push(Gambar::Sosok { jenis: Sosok::Kawanan, pos, putaran, skala: 1.75, fase: if self.beku > 0.0 { 0.0 } else { t * 13.0 + f * 1.7 }, luka: self.luka, warna: badan, nyala: (nyala * 2.0).min(1.0), aksi: [0.0; 2] });
+            if i % 3 == 0 {
+                keluar.gambar.push(Gambar::Papan { jenis: Papan::Asap, pos: self.pos + (pos - self.pos) * 0.7, jari: 1.8 + self.luka, putar: a, warna: badan, nyala: 0.3 });
+            } else if i % 3 == 1 {
+                keluar.gambar.push(Gambar::Papan { jenis: Papan::Kunang, pos: self.pos - (pos - self.pos) * 0.9, jari: 0.9 + self.luka, putar: a, warna: bara, nyala: 0.6 });
+            }
+        }
+    }
+
     /// Kurangi semua hitung mundur.
     pub fn menua(&mut self, dt: f32) {
         self.t += dt;
@@ -152,6 +172,7 @@ impl Dunia {
             laju: d.laju,
             jari: d.jari,
             xp: d.xp,
+            level,
             hidup: true,
             jeda: self.acak.antara(1.0, 2.5),
             sudut,
@@ -178,7 +199,7 @@ impl Dunia {
     pub fn gerak_musuh(&mut self, dt: f32, k: &KonteksTempur, keluar: &mut Keluaran) {
         let penyanyi: Vec<(u32, Vec3)> = self.musuh.iter().filter(|m| m.hidup && m.jenis == Some(JenisMusuh::Penyanyi) && m.beku <= 0.0).map(|m| (m.nomor, m.pos)).collect();
         let posisi: Vec<(u32, Vec3)> = self.musuh.iter().filter(|m| m.hidup).map(|m| (m.nomor, m.pos)).collect();
-        let mut lahir: Vec<(Vec3, u32, f32)> = vec![];
+        let mut lahir: Vec<(Vec3, u32, u8)> = vec![];
         let mut petir: Vec<u32> = vec![];
         let mut bakar: Vec<u32> = vec![];
         let mut daftar = std::mem::take(&mut self.musuh);
@@ -381,7 +402,7 @@ impl Dunia {
                                 let anak = posisi.len() + lahir.len();
                                 if anak < MAKS_MUSUH && m.induk < 4 {
                                     m.induk += 1;
-                                    lahir.push((m.pos - Vec3::Y * m.jari, m.nomor, m.maks));
+                                    lahir.push((m.pos - Vec3::Y * m.jari, m.nomor, m.level));
                                 }
                                 for i in -2..=2 {
                                     self.bidik_pemain(m.pos, k, 42.0, i as f32 * 0.2, s, u, keluar);
@@ -439,9 +460,9 @@ impl Dunia {
         daftar.append(&mut self.musuh);
         self.musuh = daftar;
 
-        for (pos, induk, _) in lahir {
+        for (pos, induk, level) in lahir {
             let unsur = self.cari(induk).map_or(Unsur::Bayangan, super::Musuh::unsur);
-            self.tambah(JenisMusuh::Bayang, pos, 1, unsur);
+            self.tambah(JenisMusuh::Bayang, pos, level, unsur);
             bunyi(keluar, Bunyi::Telur, Some(pos), 0.8);
         }
         for n in bakar {
@@ -481,21 +502,16 @@ impl Dunia {
                 JenisMusuh::Ubur => Sosok::Ubur,
                 JenisMusuh::Topeng => Sosok::Topeng,
                 JenisMusuh::PariInduk => Sosok::PariInduk,
-                JenisMusuh::Kawanan => {
-                    let rapat = if m.keadaan == Keadaan::Tanda { 0.6 } else { 1.0 };
-                    for i in 0..8 {
-                        let a = m.t * (1.5 + 0.2 * i as f32) + i as f32 * 2.4;
-                        let pos = m.pos + Vec3::new(a.cos(), (a * 1.7).sin() * 0.6, a.sin()) * (m.jari * rapat * (0.4 + 0.08 * i as f32));
-                        let (jenis, warna) = if i % 2 == 0 { (Papan::Asap, badan) } else { (Papan::Kunang, warna(u, 1.0)) };
-                        keluar.gambar.push(Gambar::Papan { jenis, pos, jari: 1.6 + m.luka, putar: a, warna, nyala: 0.4 + m.luka * 0.6 });
-                    }
-                    continue;
-                }
+                JenisMusuh::Kawanan => Sosok::Kawanan,
             };
             let pingsan = m.pingsan > 0.0;
             let putaran = Quat::from_rotation_y(m.arah.x.atan2(m.arah.z));
             let nyala = if pingsan { 0.05 } else { 0.35 + m.luka * 0.4 };
-            keluar.gambar.push(Gambar::Sosok { jenis: sosok, pos: m.pos, putaran, skala: m.jari, fase: if m.beku > 0.0 { 0.0 } else { m.t }, luka: m.luka, warna: badan, nyala, aksi: [0.0; 2] });
+            if jenis == JenisMusuh::Kawanan {
+                m.gambar_kawanan(badan, warna(u, 1.0), nyala, keluar);
+            } else {
+                keluar.gambar.push(Gambar::Sosok { jenis: sosok, pos: m.pos, putaran, skala: m.jari, fase: if m.beku > 0.0 { 0.0 } else { m.t }, luka: m.luka, warna: badan, nyala, aksi: [0.0; 2] });
+            }
             if !pingsan {
                 keluar.gambar.push(Gambar::Papan { jenis: Papan::Cahaya, pos: m.pos, jari: m.jari * 1.5, putar: 0.0, warna: warna(u, 0.28), nyala: 0.6 });
             }

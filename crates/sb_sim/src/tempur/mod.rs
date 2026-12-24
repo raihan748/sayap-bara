@@ -136,9 +136,22 @@ pub struct Tempur {
     tahan_keahlian: bool,
     tumbang: bool,
     waktu: f32,
+    /// Tambahan laju isi meter, dan meter terendah saat tempur dimulai.
+    bonus_meter: f32,
+    meter_awal: f32,
 }
 
 impl Tempur {
+    /// Balai Gamelan: meter terisi `laju` kali lebih cepat dan tidak pernah di bawah `awal` saat tempur dimulai.
+    pub fn atur_gamelan(&mut self, laju: f32, awal: f32) {
+        (self.bonus_meter, self.meter_awal) = ((laju - 1.0).max(0.0), awal.clamp(0.0, 100.0));
+    }
+
+    /// Kebal luka sebentar tanpa dianggap menghindar, misalnya selama jurus sinema.
+    pub fn lindungi(&mut self, detik: f32) {
+        self.kebal_luka = self.kebal_luka.max(detik);
+    }
+
     /// Ganti isi formasi; nyawa relatif dan meter yang sudah ada dipertahankan untuk naga yang sama.
     pub fn atur_regu(&mut self, regu: [Option<Petarung>; 3]) {
         let lama = std::mem::take(&mut self.regu);
@@ -302,6 +315,11 @@ impl Tempur {
         }
 
         let tempur = self.dunia.musuh.iter().any(|m| m.hidup && m.pos.distance_squared(k.pemain) < 220.0 * 220.0);
+        if tempur && self.tegang < 0.05 {
+            for a in self.regu.iter_mut().flatten() {
+                a.meter = a.meter.max(self.meter_awal);
+            }
+        }
         let tegang = if self.dunia.bos.is_some() { 1.0 } else if tempur { 0.45 + 0.1 * self.dunia.musuh.len().min(5) as f32 } else { 0.0 };
         self.tegang = sb_kontrak::hitung::redam(self.tegang, tegang, if tegang > self.tegang { 2.0 } else { 0.5 }, dt);
 
@@ -314,7 +332,8 @@ impl Tempur {
             }
             if tempur {
                 let dari_luka = if i == aktif { c.kerusakan / serang * 0.4 + c.meter } else { 0.0 };
-                a.meter = (a.meter + 1.4 * if i == aktif { 1.0 } else { 0.7 } * dt + dari_luka).min(100.0);
+                let isi = 1.4 * if i == aktif { 1.0 } else { 0.7 } * dt + dari_luka;
+                a.meter = (a.meter + isi * (1.0 + self.bonus_meter)).min(100.0);
             }
         }
 

@@ -120,4 +120,6 @@ pub struct InfoTujuan {
     /// Detik tersisa.
     pub sisa: Option<f32>,
     pub pos: Option<Vec3>,
+    /// Yang ditunggu tinggal musuhnya: penunjuk mengarah ke yang terdekat.
+    pub lawan: bool,
 }

@@ -1,13 +1,13 @@
 //! Menyatukan tempur, jurus, dan cerita menjadi satu langkah.
 //! Tidak menyentuh browser, supaya seluruh permainan bisa dimainkan robot dalam uji.
-use glam::{Mat4, Vec2, Vec3};
+use glam::{Mat4, Quat, Vec2, Vec3};
 use sb_kontrak::hitung::jepit;
 use sb_kontrak::isi::{DataUlti, Tokoh, Ucap};
 use sb_kontrak::simpan::NagaPunya;
 use sb_kontrak::tempur::*;
 use sb_kontrak::ui::*;
 use sb_kontrak::ulti::{KonteksUlti, Pamungkas, StatusUlti, TipeUlti};
-use sb_kontrak::{Bunyi, Gambar, KeadaanNaga, Kejadian, Medan, NagaTampil, PesanBunyi, Simpanan, Unsur};
+use sb_kontrak::{Bunyi, Gambar, KeadaanNaga, Kejadian, Medan, NagaTampil, PesanBunyi, PoseNaga, SifatNaga, Simpanan, Unsur};
 use sb_sim::{Cerita, Penerbang, Tempur, ulti};
 use std::collections::VecDeque;
 
@@ -84,19 +84,17 @@ pub struct Laga {
     sudah_masuk: bool,
     /// Bos yang mengalahkan pemain dan sisa nyawanya saat itu.
     bos_lalu: Option<(u8, f32)>,
+    /// Bos yang sekarang muncul di Menara Seribu Sayap, bukan di cerita.
+    bos_menara: bool,
 }
 
 impl Laga {
     pub fn baru(simpan: Simpanan) -> Self {
-        let cerita = Cerita::baru(simpan);
-        let regu = cerita.regu();
-        let mut tempur = Tempur::default();
-        tempur.atur_regu(regu.clone());
-        Self {
-            cerita,
-            tempur,
+        let mut laga = Self {
+            cerita: Cerita::baru(simpan),
+            tempur: Tempur::default(),
             keluar: Keluaran::default(),
-            regu,
+            regu: Default::default(),
             musuh: vec![],
             waktu: 0.0,
             ulti: None,
@@ -110,7 +108,22 @@ impl Laga {
             minta: vec![],
             sudah_masuk: false,
             bos_lalu: None,
-        }
+            bos_menara: false,
+        };
+        laga.segarkan_regu();
+        laga
+    }
+
+    fn segarkan_regu(&mut self) {
+        self.regu = self.cerita.regu();
+        let (laju, awal, _) = self.cerita.gamelan();
+        self.tempur.atur_gamelan(laju, awal);
+        self.tempur.atur_regu(self.regu.clone());
+    }
+
+    /// Sifat terbang naga yang sedang ditunggangi, termasuk latihan dan Menara Angin.
+    pub fn sifat(&self) -> SifatNaga {
+        self.cerita.sifat(self.id())
     }
 
     pub fn simpan(&self) -> &Simpanan {
@@ -203,8 +216,7 @@ impl Laga {
             s.naga.push(NagaPunya { id, level: 10, ikatan: 5, ..Default::default() });
         }
         s.formasi[self.tempur.aktif() as usize] = Some(id);
-        self.regu = self.cerita.regu();
-        self.tempur.atur_regu(self.regu.clone());
+        self.segarkan_regu();
         self.minta.push(Minta::GantiSifat);
     }
 
@@ -270,6 +282,10 @@ impl Laga {
 
         let sinema = self.ulti.as_ref().is_some_and(|j| j.jurus.tipe() == TipeUlti::Sinema);
         let aktif = self.tempur.aktif();
+        if sinema {
+            // kebal, tetapi menonton jurus bukan menghindar: tidak ada hadiahnya
+            self.tempur.lindungi(0.2);
+        }
         self.tempur.langkah(
             dt * self.laju_waktu(),
             &KonteksTempur {
@@ -280,7 +296,7 @@ impl Laga {
                 bidik: l.bidik,
                 masukan: MasukanTempur { sembur: m.sembur && !sinema, keahlian: m.keahlian && !sinema, ganti: m.ganti },
                 medan: l.medan,
-                kebal: l.naga.berguling() || sinema,
+                kebal: l.naga.berguling(),
                 di_tanah: l.naga.keadaan == sb_sim::Keadaan::DiTanah,
                 pulau: l.pulau,
                 kesulitan: self.cerita.simpan.setelan.kesulitan,
@@ -306,6 +322,9 @@ impl Laga {
             }
         }
         self.keluar.gambar = gambar;
+        for &(id, pos, hadap) in self.cerita.naga_liar() {
+            self.keluar.naga.push(naga_liar(id, pos, hadap));
+        }
         self.catat_kejadian(l);
         self.jalankan(l);
 
@@ -408,7 +427,7 @@ impl Laga {
             2 => 1.9,
             _ => 3.2,
         };
-        let anggaran = p.serang * SETARA[tingkat as usize - 1] * kuat;
+        let anggaran = p.serang * SETARA[tingkat as usize - 1] * kuat * self.cerita.gamelan().2;
         let baru = self.cerita.catat_ulti(id);
         self.ulti = Some(Jalan { jurus: ulti::mulai(id, tingkat, baru), data: sb_isi::ulti(id), anggaran, umur: 0.0 });
         self.jeda_pamer = JEDA_PAMER;
@@ -427,7 +446,8 @@ impl Laga {
         };
         for k in &self.keluar.kejadian {
             match *k {
-                KejadianTempur::Tumbang => self.bos_lalu = self.tempur.bos().map(|b| (b.0, b.1)),
+                // bos di Menara Seribu Sayap berdiri sendiri, lukanya tidak terbawa ke cerita
+                KejadianTempur::Tumbang if !self.bos_menara => self.bos_lalu = self.tempur.bos().map(|b| (b.0, b.1)),
                 KejadianTempur::BosKalah(_) => self.bos_lalu = None,
                 KejadianTempur::Angka { pos, nilai, kuat } => angka(pos, format!("{nilai:.0}"), kuat),
                 KejadianTempur::Reaksi { nama, pos } => angka(pos + Vec3::Y * 4.0, nama.into(), 1),
@@ -449,8 +469,9 @@ impl Laga {
                 PerintahCerita::Munculkan { jenis, pos, level } => self.tempur.munculkan(jenis, pos, level, sb_isi::pulau(l.pulau).unsur),
                 PerintahCerita::MunculkanBos { bos, pos, level } => {
                     self.tempur.munculkan_bos(bos, pos, level);
+                    self.bos_menara = self.cerita.di_menara();
                     // percobaan berikutnya meneruskan yang lalu, bos hanya sempat pulih sedikit
-                    if let Some((_, n)) = self.bos_lalu.filter(|b| b.0 == bos) {
+                    if let Some((_, n)) = self.bos_lalu.filter(|b| b.0 == bos && !self.bos_menara) {
                         self.tempur.atur_nyawa_bos(n + 0.06);
                     }
                 }
@@ -472,8 +493,7 @@ impl Laga {
                     self.minta.push(Minta::Letakkan { pos, hadap });
                 }
                 PerintahCerita::SegarkanFormasi => {
-                    self.regu = self.cerita.regu();
-                    self.tempur.atur_regu(self.regu.clone());
+                    self.segarkan_regu();
                     self.minta.push(Minta::GantiSifat);
                 }
                 PerintahCerita::Warta(t) => self.minta.push(Minta::Warta(t)),
@@ -500,10 +520,13 @@ impl Laga {
             (d.nama, d.gelar, n, babak)
         });
         let t = self.cerita.tujuan();
-        h.penunjuk = t.pos.filter(|p| p.is_finite()).map(|p| {
+        // yang ditunggu tinggal musuhnya: tunjuk yang terdekat, kecuali ia sudah jelas di depan mata
+        let lawan = self.musuh.iter().filter(|_| t.lawan).min_by(|a, b| a.pos.distance_squared(mata).total_cmp(&b.pos.distance_squared(mata)));
+        h.penunjuk = lawan.map(|e| e.pos).or(t.pos).filter(|p| p.is_finite()).map(|p| {
             let (layar, di_dalam) = di_layar(vp, p);
             Penunjuk { layar, di_dalam, jarak: p.distance(mata) }
         });
+        h.penunjuk = h.penunjuk.filter(|p| lawan.is_none() || !p.di_dalam || p.jarak > 140.0);
         if !t.teks.is_empty() {
             h.tujuan = Some((t.teks, t.kemajuan, t.sisa));
         }
@@ -515,6 +538,14 @@ impl Laga {
         h.judul_ulti = self.ulti.as_ref().filter(|j| j.umur < 2.4).map(|j| (j.data.nama, j.data.unsur));
         h
     }
+}
+
+/// Naga liar yang terbang melingkar di atas sarangnya.
+fn naga_liar(id: u8, pos: Vec3, hadap: f32) -> NagaTampil {
+    let putaran = Quat::from_rotation_y(hadap) * Quat::from_rotation_z(-0.35);
+    let pose = PoseNaga { kepak: 0.35, belok: 0.4, laju: 24.0, ..PoseNaga::default() };
+    let keadaan = KeadaanNaga { pos, putaran, kecepatan: Vec3::new(hadap.sin(), 0.0, hadap.cos()) * 15.4, pose, daya: 0.5 };
+    NagaTampil { id, keadaan, skala: sb_isi::naga(id).skala * 1.2, tahap: 1, corak: 0, hantu: 0.0, gelap: 0.0 }
 }
 
 fn nama_tokoh(t: Tokoh) -> &'static str {
@@ -576,6 +607,8 @@ mod uji {
         paling_banyak: usize,
         /// Tujuan yang sedang dikejar dan sejak kapan.
         kejar: (String, f32),
+        /// Letak tujuan pada langkah sebelumnya.
+        tuju_lalu: Vec3,
     }
 
     impl Robot {
@@ -585,7 +618,7 @@ mod uji {
             let mut naga = Penerbang::baru(sb_isi::naga(0).sifat);
             naga.taruh(Vec3::new(95.0, 78.0, 850.0), std::f32::consts::PI);
             laga.masuk(&Lingkup { naga: &naga, bidik: naga.depan, medan: &pulau, pulau: n, detik_dinding: 1.8e9, hari: 20_833 });
-            Self { naga, laga, pulau, t: 0.0, pindah: None, paling_banyak: 0, kejar: (String::new(), 0.0) }
+            Self { naga, laga, pulau, t: 0.0, pindah: None, paling_banyak: 0, kejar: (String::new(), 0.0), tuju_lalu: Vec3::ZERO }
         }
 
         fn uji(&mut self, f: impl Fn(&mut Laga, &Lingkup)) {
@@ -615,8 +648,9 @@ mod uji {
             if t != self.kejar.0 {
                 self.kejar = (t, self.t);
             }
-            // sudah lama di sekitar tujuan tanpa lawan: mungkin harus mendarat
-            if lawan.is_none() && self.t - self.kejar.1 > 25.0 && (55.0..130.0).contains(&datar) && belok.abs() < 0.35 && self.naga.keadaan == sb_sim::Keadaan::Terbang && baru {
+            // sudah lama di sekitar tujuan yang diam tanpa lawan: mungkin harus mendarat
+            let diam = std::mem::replace(&mut self.tuju_lalu, tuju).distance(tuju) < 0.01;
+            if lawan.is_none() && diam && self.t - self.kejar.1 > 25.0 && (55.0..130.0).contains(&datar) && belok.abs() < 0.35 && self.naga.keadaan == sb_sim::Keadaan::Terbang && baru {
                 self.naga.alih_darat(&self.pulau, &mut kejadian);
             }
             self.naga.langkah(DT, &m, &self.pulau, &mut kejadian);
@@ -685,6 +719,78 @@ mod uji {
                 }
             }
         }
+    }
+
+    /// Berdiri diam di satu tempat dan mengumpulkan kejadian tempur.
+    fn diam(laga: &mut Laga, naga: &Penerbang, medan: &Pulau, detik: f32) -> Vec<KejadianTempur> {
+        let mut semua = vec![];
+        for i in 0..(detik / DT) as u32 {
+            let l = Lingkup { naga, bidik: naga.depan, medan, pulau: medan.nomor, detik_dinding: 1.8e9 + (i as f32 * DT) as f64, hari: 20_833 };
+            laga.langkah(DT, &l, &MasukanLaga::default());
+            semua.extend(laga.keluar.kejadian.iter().cloned());
+            laga.minta();
+        }
+        semua
+    }
+
+    #[test]
+    fn menonton_jurus_sinema_bukan_menghindar() {
+        let r = Robot::baru(0, Simpanan::default());
+        let (mut laga, naga, medan) = (r.laga, r.naga, r.pulau);
+        let id = sb_isi::ULTI.iter().position(|u| u.tipe == TipeUlti::Sinema).unwrap() as u8;
+        let mut kejadian = vec![];
+        for _ in 0..8 {
+            for j in 0..6 {
+                laga.uji_musuh(j, naga.pos + naga.depan * 12.0 + Vec3::X * (j as f32 - 2.5) * 4.0, 0);
+            }
+            laga.uji_ulti(id, &Lingkup { naga: &naga, bidik: naga.depan, medan: &medan, pulau: 0, detik_dinding: 1.8e9, hari: 20_833 });
+            while laga.sedang_ulti() {
+                kejadian.extend(diam(&mut laga, &naga, &medan, DT * 1.5));
+            }
+        }
+        assert!(!kejadian.iter().any(|k| matches!(k, KejadianTempur::HindarTepat)), "jurus sinema dihadiahi hindar tepat");
+        assert!(!kejadian.iter().any(|k| matches!(k, KejadianTempur::Luka { .. })), "pemain terluka selagi menonton jurus");
+    }
+
+    #[test]
+    fn penunjuk_mengarah_ke_musuh_yang_tertinggal() {
+        let r = Robot::baru(0, Simpanan { tamat: true, misi_selesai: (0..sb_isi::MISI.len() as u8).collect(), ..Default::default() });
+        let (mut laga, mut naga, medan) = (r.laga, r.naga, r.pulau);
+        laga.aksi(&AksiUi::MulaiMenara, &Lingkup { naga: &naga, bidik: naga.depan, medan: &medan, pulau: 0, detik_dinding: 1.8e9, hari: 20_833 });
+        diam(&mut laga, &naga, &medan, 3.0);
+        assert!(!laga.musuh.is_empty());
+        naga.pos -= naga.depan * 900.0;
+        diam(&mut laga, &naga, &medan, 0.1);
+        let vp = glam::camera::rh::proj::opengl::perspective(1.0, 1.6, 0.6, 9000.0) * glam::camera::rh::view::look_at_mat4(naga.pos, naga.pos - naga.depan, Vec3::Y);
+        let p = laga.hud(&vp, naga.pos).penunjuk.expect("musuh tertinggal tanpa penunjuk");
+        let terdekat = laga.musuh.iter().map(|m| m.pos.distance(naga.pos)).fold(f32::MAX, f32::min);
+        assert!((p.jarak - terdekat).abs() < 1.0 && terdekat > 500.0, "{} bukan {terdekat}", p.jarak);
+    }
+
+    #[test]
+    fn naga_liar_digambar_dengan_tubuhnya_sendiri() {
+        use sb_kontrak::isi::{CaraDapat, JenisTitik};
+        let mut r = Robot::baru(1, Simpanan { pulau: 1, pulau_terbuka: 1, ..Default::default() });
+        r.naga.pos = r.pulau.titik.iter().find(|t| t.jenis == JenisTitik::SarangNaga && t.nomor == 0).unwrap().pos + Vec3::Y * 60.0;
+        diam(&mut r.laga, &r.naga, &r.pulau, 0.2);
+        let id = sb_isi::NAGA.iter().position(|n| n.dapat == CaraDapat::Jinak { pulau: 1, nomor: 0 }).unwrap() as u8;
+        assert!(r.laga.keluar.naga.iter().any(|n| n.id == id), "naga {id} tidak tampak di sarangnya");
+        assert!(!r.laga.keluar.gambar.iter().any(|g| matches!(g, Gambar::Sosok { jenis: sb_kontrak::tampil::Sosok::PariInduk, .. })));
+    }
+
+    #[test]
+    fn balai_gamelan_mengisi_meter_lebih_cepat() {
+        let meter = |tingkat: u8| {
+            let mut s = Simpanan::default();
+            s.bangunan[4] = tingkat;
+            let r = Robot::baru(0, s);
+            let (mut laga, naga, medan) = (r.laga, r.naga, r.pulau);
+            laga.uji_musuh(0, naga.pos + naga.depan * 150.0, 0);
+            diam(&mut laga, &naga, &medan, 2.0);
+            laga.tempur.meter(0)
+        };
+        let (kosong, satu, tiga) = (meter(0), meter(1), meter(3));
+        assert!(kosong > 1.0 && satu > kosong * 1.2 && tiga > 35.0, "{kosong} {satu} {tiga}");
     }
 
     #[test]

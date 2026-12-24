@@ -54,9 +54,25 @@ impl Cerita {
         if m.pulau != self.simpan.pulau {
             self.pergi_pulau(m.pulau, keluar);
         }
-        self.sesi.menara = None;
+        // Yang sedang berjalan ditutup baik-baik: pendakian, perebutan menara, dan keberangkatan otomatis.
+        self.akhiri_menara(keluar);
+        self.sisi.lepas();
+        self.ajak = None;
         self.jalan = Some(Jalan { id: n, ..Default::default() });
         keluar.push(PerintahCerita::BersihkanMusuh);
+    }
+
+    /// Menghapus semua musuh sekaligus melepas menara yang sedang direbut, supaya tidak terhitung menang.
+    fn kosongkan(&mut self, keluar: &mut Vec<PerintahCerita>) {
+        self.sisi.lepas_rebut();
+        keluar.push(PerintahCerita::BersihkanMusuh);
+    }
+
+    /// Pertarungan misi dimulai: penjaga menara yang masih mengejar tidak ikut campur.
+    fn kosongkan_penjaga(&mut self, keluar: &mut Vec<PerintahCerita>) {
+        if self.sisi.lepas_rebut() {
+            keluar.push(PerintahCerita::BersihkanMusuh);
+        }
     }
 
     fn batas_waktu(&self, detik: f32) -> f32 {
@@ -193,10 +209,11 @@ impl Cerita {
             Tujuan::Kalahkan { teks, .. } => {
                 if !j.tiba && jauh < 220.0 {
                     (j.tiba, j.sejak) = (true, 9.0);
+                    self.kosongkan_penjaga(keluar);
                 }
                 if j.tiba && jauh > 900.0 {
                     // Musuh yang tertinggal jauh tidak boleh menyandera misi.
-                    keluar.push(PerintahCerita::BersihkanMusuh);
+                    self.kosongkan(keluar);
                     j.ulang_tujuan();
                 } else if j.tiba && bersih(&j) {
                     if j.antre.is_empty() { selesai = true } else { gelombang(&mut j, 5, keluar) }
@@ -205,6 +222,7 @@ impl Cerita {
                     g.tiang(j.sasaran, 60.0);
                 }
                 info.kemajuan = Some((j.mati.min(j.total), j.total));
+                info.lawan = j.tiba;
                 teks
             }
             Tujuan::Kumpul { detik, teks, .. } => {
@@ -219,7 +237,7 @@ impl Cerita {
                 selesai = j.i >= j.titik.len();
                 if detik > 0.0 && j.tiba {
                     j.sisa -= dt;
-                    gagal = j.sisa <= 0.0;
+                    gagal = !selesai && j.sisa <= 0.0;
                     info.sisa = Some(j.sisa.max(0.0));
                 }
                 for p in j.titik.iter().skip(j.i) {
@@ -241,7 +259,7 @@ impl Cerita {
                 // Waktu baru berjalan dari gerbang pertama.
                 if j.i > 0 {
                     j.sisa -= dt;
-                    gagal = j.sisa <= 0.0;
+                    gagal = !selesai && j.sisa <= 0.0;
                 }
                 gambar_gerbang(g, &j.titik, j.i);
                 info.pos = j.titik.get(j.i).copied();
@@ -252,7 +270,9 @@ impl Cerita {
             Tujuan::Kawal { teks, .. } => {
                 let dekat = datar(k.pos, j.gerak) < 130.0;
                 if dekat {
-                    j.tiba = true;
+                    if !std::mem::replace(&mut j.tiba, true) {
+                        self.kosongkan_penjaga(keluar);
+                    }
                     j.gerak = j.gerak.move_towards(j.sasaran, 18.0 * dt);
                 }
                 let sampai = j.gerak.distance(j.sasaran) < 1.0;
@@ -267,10 +287,14 @@ impl Cerita {
                 g.benda(Benda::Lentera, j.gerak, 9.0, EMAS, 1.0);
                 g.tiang(j.sasaran - Vec3::Y * 22.0, 35.0);
                 info.pos = Some(j.gerak);
+                info.lawan = sampai;
                 teks
             }
             Tujuan::Pertahankan { detik, teks, .. } => {
-                j.tiba |= jauh < 220.0;
+                if !j.tiba && jauh < 220.0 {
+                    j.tiba = true;
+                    self.kosongkan_penjaga(keluar);
+                }
                 if j.tiba && jauh < 350.0 {
                     j.maju += dt;
                     if !j.antre.is_empty() && j.sejak > 3.0 && (k.musuh_hidup == 0 || j.sejak > 14.0) {
@@ -279,7 +303,7 @@ impl Cerita {
                 }
                 selesai = j.tiba && j.maju >= detik;
                 if selesai {
-                    keluar.push(PerintahCerita::BersihkanMusuh);
+                    self.kosongkan(keluar);
                 }
                 g.tiang(j.sasaran, 70.0);
                 info.sisa = j.tiba.then(|| (detik - j.maju).max(0.0));
@@ -333,14 +357,20 @@ impl Cerita {
                 teks
             }
             Tujuan::Bos { bos, teks } => {
-                if !j.tiba && jauh < 400.0 {
-                    j.tiba = true;
-                    keluar.push(PerintahCerita::MunculkanBos { bos, pos: j.sasaran + Vec3::Y * 40.0, level });
-                } else if j.tiba && jauh > 1400.0 {
-                    keluar.push(PerintahCerita::BersihkanMusuh);
+                selesai = k.kejadian.contains(&KejadianTempur::BosKalah(bos));
+                // Bos yang hilang tanpa dikalahkan harus muncul lagi, kalau tidak misinya buntu.
+                if j.tiba && !selesai && bersih(&j) && j.sejak > 2.5 {
                     j.tiba = false;
                 }
-                selesai = k.kejadian.contains(&KejadianTempur::BosKalah(bos));
+                if !j.tiba && jauh < 400.0 {
+                    (j.tiba, j.sejak) = (true, 0.0);
+                    self.kosongkan_penjaga(keluar);
+                    keluar.push(PerintahCerita::MunculkanBos { bos, pos: j.sasaran + Vec3::Y * 40.0, level });
+                } else if j.tiba && jauh > 1400.0 {
+                    self.kosongkan(keluar);
+                    j.tiba = false;
+                }
+                info.lawan = j.tiba;
                 if !j.tiba {
                     g.tiang(j.sasaran, 80.0);
                 }

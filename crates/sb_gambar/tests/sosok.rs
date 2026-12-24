@@ -30,7 +30,7 @@ fn berkas(n: &str) -> Vec<u8> {
 fn semua_model_ada_dan_sesuai_anggaran() {
     let (b, m) = (berkas("benda.sbm"), berkas("musuh.sbm"));
     // mentah; sesudah kompresi jauh di bawah 350 KB
-    assert!(b.len() + m.len() < 850 * 1024, "{} KB", (b.len() + m.len()) / 1024);
+    assert!(b.len() + m.len() < 880 * 1024, "{} KB", (b.len() + m.len()) / 1024);
     let (b, m) = (Model::baca(&b).unwrap(), Model::baca(&m).unwrap());
     for n in Benda::NAMA {
         let j = b.cari(n).unwrap();
@@ -38,19 +38,22 @@ fn semua_model_ada_dan_sesuai_anggaran() {
             "wulan" | "raka" => 2500,
             "orang" => 1100,
             "candi" | "menara" | "gerbang" => 1200,
+            // ratusan sekaligus di langit atau puluhan di sekitar pemain
+            "pelita" => 330,
+            "peluru" => 100,
             _ => 500,
         };
         assert!(j.indeks.len() / 3 <= batas, "{n} {} segitiga", j.indeks.len() / 3);
         assert!(!j.bertulang);
-        if n == "gerbang" {
-            assert!((j.kecil[1] + j.besar[1] * 32767.5).abs() < 0.25, "gerbang tidak berpusat");
+        if matches!(n, "gerbang" | "peluru") {
+            assert!((j.kecil[1] + j.besar[1] * 32767.5).abs() < 0.25, "{n} tidak berpusat");
         } else {
             assert!(j.kecil[1].abs() < 0.1, "{n} dasarnya {}", j.kecil[1]);
         }
     }
-    for (i, n) in Sosok::NAMA.iter().enumerate().take(17) {
+    for (i, n) in Sosok::NAMA.iter().enumerate().take(18) {
         let j = m.cari(n).unwrap();
-        let batas = if i < 13 { 700 } else { 5000 };
+        let batas = if i < 14 { 700 } else { 5000 };
         assert!(j.indeks.len() / 3 <= batas, "{n} {} segitiga", j.indeks.len() / 3);
         assert!(!j.bertulang && jari_jaring(j) < 4.0, "{n} terlalu besar");
     }
@@ -77,5 +80,5 @@ fn salinan_disusun_per_jaring_dan_yang_tak_terlihat_dibuang() {
 fn gerak_sesuai_wujud() {
     assert_eq!(gerak(Benda::Candi as usize)[0], 0.0);
     let s = |s: Sosok| gerak(Benda::NAMA.len() + s as usize)[0];
-    assert_eq!((s(Sosok::Bayang), s(Sosok::Ubur), s(Sosok::AkarMurka), s(Sosok::KidungBeku)), (1.0, 2.0, 2.0, 3.0));
+    assert_eq!((s(Sosok::Bayang), s(Sosok::Kawanan), s(Sosok::Ubur), s(Sosok::AkarMurka), s(Sosok::KidungBeku)), (1.0, 1.0, 2.0, 2.0, 3.0));
 }

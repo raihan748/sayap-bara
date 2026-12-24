@@ -71,9 +71,9 @@ impl Efek {
 
 impl Dunia {
     pub fn gerak_efek(&mut self, dt: f32, keluar: &mut Keluaran) {
-        if self.efek.len() > 40 {
-            self.efek.drain(..self.efek.len() - 40);
-        }
+        // yang terlalu banyak membuang yang tertua, kecuali Sang Gerhana yang sedang tertidur
+        let mut lebih = self.efek.len().saturating_sub(40);
+        self.efek.retain(|e| lebih == 0 || matches!(e.rupa, Rupa::Tidur) || { lebih -= 1; false });
         for e in &mut self.efek {
             e.t += dt;
             let p = (e.t / e.umur).clamp(0.0, 1.0);

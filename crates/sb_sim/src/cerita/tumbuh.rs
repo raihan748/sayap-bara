@@ -83,9 +83,11 @@ impl Cerita {
         }
     }
 
-    /// Penuh untuk formasi, 60% untuk yang di kandang.
+    /// Penuh untuk formasi, 60% untuk yang di kandang; Altar tingkat 3 menaikkannya menjadi 90%.
     pub(super) fn beri_xp(&mut self, xp: u32, keluar: &mut Vec<PerintahCerita>) {
-        let xp = xp.saturating_add(xp / 20 * self.simpan.bangunan[6] as u32);
+        let masakan = if self.simpan.bangunan[2] >= 3 { xp / 10 } else { 0 };
+        let xp = xp.saturating_add(xp / 20 * self.simpan.bangunan[6] as u32).saturating_add(masakan);
+        let porsi = if self.simpan.bangunan[7] >= 3 { 9 } else { 6 };
         let formasi = self.simpan.formasi;
         let mut naik = None;
         for n in &mut self.simpan.naga {
@@ -93,7 +95,7 @@ impl Cerita {
                 continue;
             }
             let di_formasi = formasi.contains(&Some(n.id));
-            n.xp = n.xp.saturating_add(if di_formasi { xp } else { (xp as u64 * 3 / 5) as u32 });
+            n.xp = n.xp.saturating_add(if di_formasi { xp } else { (xp as u64 * porsi / 10) as u32 });
             while n.level < LEVEL_MAKS && n.xp >= xp_perlu(n.level) {
                 n.xp -= xp_perlu(n.level);
                 n.level += 1;
@@ -143,12 +145,13 @@ impl Cerita {
         let d = sb_isi::naga(id);
         let tumbuh = (1.0 + 0.09 * (n.level.clamp(1, LEVEL_MAKS) - 1) as f32) * (1.0 + 0.1 * n.tahap.min(2) as f32);
         let [berkah_serang, berkah_nyawa] = self.sesi.berkah.map(|b| 1.0 + 0.1 * b as f32);
+        let bekal = if self.simpan.bangunan[2] >= 2 { 1.08 } else { 1.0 };
         let mut keahlian = d.keahlian;
         keahlian.kuat *= 1.0 + 0.03 * n.ikatan.saturating_sub(1) as f32;
         Some(Petarung {
             id,
             unsur: d.unsur,
-            nyawa_maks: 100.0 * d.sifat.nyawa * tumbuh * (1.0 + 0.05 * self.simpan.bangunan[7] as f32) * berkah_nyawa,
+            nyawa_maks: 100.0 * d.sifat.nyawa * tumbuh * (1.0 + 0.05 * self.simpan.bangunan[7] as f32) * bekal * berkah_nyawa,
             serang: 20.0 * d.serang * tumbuh * (1.0 + 0.04 * self.simpan.penunggang[1] as f32) * berkah_serang,
             keahlian,
             pusaka: n.pusaka.iter().flatten().filter_map(|&p| sb_isi::PUSAKA.get(p as usize).map(|d| d.efek)).collect(),

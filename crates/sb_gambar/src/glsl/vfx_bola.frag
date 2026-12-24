@@ -55,8 +55,10 @@ void main(){
     float rim=pow(tepi,2.5); c=vC.rgb; a=kena*(0.05+rim*0.45);
     pijar=(rim*0.8+garis*(0.12+rim*0.6))*kena; sinar=mix(vC.rgb,vec3(1.0,0.95,0.78),rim*0.6)*pijar;
   } else {
-    float inti=smoothstep(1.0,0.2,q), denyut=0.92+0.08*sin(t*14.0);
-    c=mix(vC.rgb,vec3(1.0,0.98,0.90),inti); a=kena;
+    // dari dekat bening, supaya pecahan arang di dalamnya terlihat; dari jauh padat, supaya selalu terbaca
+    float padat=smoothstep(64.0,16.0,r/max(length(oc)*uLayar.w,1e-6));
+    float inti=smoothstep(1.0,0.2,q)*padat, denyut=0.92+0.08*sin(t*14.0);
+    c=mix(vC.rgb,vec3(1.0,0.98,0.90),inti); a=kena*mix(0.10+0.45*tepi*tepi,1.0,padat);
     pijar=exp(-luar*2.6)*(1.0-kena)*habis*denyut; sinar=vC.rgb*pijar;
   }
   a=clamp(a,0.0,1.0)*vC.a; sinar*=vC.a; pijar=clamp(pijar*vC.a,0.0,1.0);

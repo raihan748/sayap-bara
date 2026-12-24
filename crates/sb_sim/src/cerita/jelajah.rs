@@ -4,7 +4,7 @@ use super::*;
 use sb_kontrak::Bunyi;
 use sb_kontrak::isi::{CaraDapat, Tujuan};
 use sb_kontrak::simpan::kode_titik;
-use sb_kontrak::tampil::{Benda, Sosok};
+use sb_kontrak::tampil::{Benda, Papan};
 
 #[derive(Default)]
 pub(super) struct Sisi {
@@ -16,13 +16,20 @@ pub(super) struct Sisi {
     tahan: Option<u8>,
     /// Teka yang sedang dikerjakan, lentera menyala, lentera yang sedang disentuh.
     teka: (u8, usize, Option<usize>),
-    pub liar: Option<(u8, Vec3)>,
+    /// Naga liar yang sedang berkeliling di dekat pemain: nomor, letak, dan arah hadapnya.
+    pub liar: Vec<(u8, Vec3, f32)>,
+    /// Naga yang sedang didekati dan detik kepercayaannya. Hanya satu naga dalam satu waktu.
     jinak: (u8, f32),
 }
 
 impl Sisi {
     pub fn lepas(&mut self) {
-        (self.rebut, self.lomba, self.liar) = (None, None, None);
+        (self.rebut, self.lomba) = (None, None);
+        self.liar.clear();
+    }
+    /// Benar bila ada menara yang sedang direbut.
+    pub fn lepas_rebut(&mut self) -> bool {
+        self.rebut.take().is_some()
     }
 }
 
@@ -45,7 +52,7 @@ impl Cerita {
         let pulau = self.simpan.pulau;
         let titik = k.medan.titik();
         let mut saran: Option<(f32, Vec3, &str)> = None;
-        self.sisi.liar = None;
+        self.sisi.liar.clear();
         if let Some((n, t)) = self.sisi.rebut {
             let jauh = k.medan.cari(JenisTitik::Menara, n).map_or(f32::MAX, |m| datar(m.pos, k.pos));
             if jauh > 600.0 {
@@ -62,6 +69,9 @@ impl Cerita {
                 warta(keluar, format!("Menara menyala! +{s} Sisik."));
             } else {
                 self.sisi.rebut = Some((n, t + dt));
+                if !balapan_misi {
+                    self.info = InfoTujuan { teks: "Kalahkan penjaga menara".into(), pos: k.medan.cari(JenisTitik::Menara, n).map(|m| m.pos), lawan: true, ..Default::default() };
+                }
             }
         }
         for t in titik {
@@ -89,6 +99,10 @@ impl Cerita {
                 JenisTitik::Peti if !selesai => {
                     ajakan = Some("Cari peti tersembunyi");
                     g.benda(Benda::Peti, t.pos, 5.0, EMAS, 0.4);
+                    // Perpustakaan Lontar menandai letaknya dari jauh.
+                    if self.simpan.bangunan[6] >= 2 {
+                        g.tiang(t.pos, 9.0);
+                    }
                     if jauh < t.jari.clamp(14.0, 30.0) && (k.pos.y - t.pos.y).abs() < 28.0 {
                         self.tandai(JenisTitik::Peti, n, keluar);
                         self.buka_peti(n, keluar);
@@ -120,20 +134,32 @@ impl Cerita {
                     let liar = (0..sb_isi::NAGA.len() as u8).find(|&i| sb_isi::naga(i).dapat == CaraDapat::Jinak { pulau, nomor: n });
                     let Some(id) = liar.filter(|&i| self.simpan.punya(i).is_none()) else { continue };
                     ajakan = Some("Jinakkan naga liar");
+                    if self.simpan.bangunan[6] >= 3 {
+                        g.tiang(t.pos, 24.0);
+                    }
                     if jauh <= JARAK_GAMBAR {
-                        let pos = keliling(k, t.pos, k.waktu * 0.22 + n as f32, 70.0, 45.0);
-                        self.sisi.liar = Some((id, pos));
-                        g.taruh(pos, Gambar::Sosok { jenis: Sosok::PariInduk, pos, putaran: glam::Quat::from_rotation_y(k.waktu * 0.22 + n as f32 + 1.57), skala: 7.0, fase: k.waktu * 3.0, luka: 0.0, warna: EMAS, nyala: 0.7, aksi: [0.0; 2] });
-                        if self.sisi.jinak.0 != id {
+                        let sudut = k.waktu * 0.22 + n as f32;
+                        let mut pos = keliling(k, t.pos, sudut, 70.0, 45.0);
+                        // tinggi tetap sepanjang lingkaran, supaya terbangnya tidak ikut naik turun bukit
+                        pos.y = (0..8).map(|i| keliling(k, t.pos, i as f32 * 0.785, 70.0, 45.0).y).fold(pos.y, f32::max);
+                        self.sisi.liar.push((id, pos, sudut + std::f32::consts::FRAC_PI_2));
+                        g.taruh(pos, Gambar::Papan { jenis: Papan::Cahaya, pos, jari: 15.0, putar: 0.0, warna: [1.0, 0.78, 0.35, 0.22], nyala: 0.6 });
+                        let dekat = pos.distance(k.pos) < 45.0;
+                        if dekat && self.sisi.jinak.0 != id {
                             self.sisi.jinak = (id, 0.0);
                         }
-                        if pos.distance(k.pos) < 45.0 {
-                            self.sisi.jinak.1 += dt;
-                            self.info.kemajuan = Some((self.sisi.jinak.1 as u16, 20));
+                        let yakin = &mut self.sisi.jinak.1;
+                        if self.sisi.jinak.0 != id {
+                            // naga lain yang sedang didekati; kemajuannya jangan disentuh
+                        } else if dekat {
+                            *yakin += dt;
+                            if !balapan_misi {
+                                self.info = InfoTujuan { teks: format!("Terbang di sisi {}", sb_isi::naga(id).nama), kemajuan: Some((*yakin as u16, 20)), pos: Some(pos), ..Default::default() };
+                            }
                         } else {
-                            self.sisi.jinak.1 = (self.sisi.jinak.1 - dt * 0.5).max(0.0);
+                            *yakin = (*yakin - dt * 0.5).max(0.0);
                         }
-                        if self.sisi.jinak.1 >= 20.0 && self.beri_naga(id) {
+                        if self.sisi.jinak.0 == id && self.sisi.jinak.1 >= 20.0 && self.beri_naga(id) {
                             self.tandai(JenisTitik::SarangNaga, n, keluar);
                             warta(keluar, format!("{} kini percaya padamu dan ikut terbang!", sb_isi::naga(id).nama));
                             keluar.push(PerintahCerita::SegarkanFormasi);
@@ -252,7 +278,7 @@ impl Cerita {
             return;
         }
         gambar_gerbang(g, gerbang, i);
-        self.info = InfoTujuan { teks: "Lewati semua gerbang".into(), kemajuan: Some((i as u16, gerbang.len() as u16)), sisa: None, pos: gerbang.get(i).copied() };
+        self.info = InfoTujuan { teks: "Lewati semua gerbang".into(), kemajuan: Some((i as u16, gerbang.len() as u16)), pos: gerbang.get(i).copied(), ..Default::default() };
         self.sisi.lomba = Some((n, i, t));
     }
 }

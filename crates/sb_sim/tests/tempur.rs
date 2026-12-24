@@ -236,3 +236,27 @@ fn sang_gerhana_makin_terang_lalu_tertidur() {
     let akhir = tidur.last().unwrap();
     assert!(akhir.0 == 0.6 && akhir.1 < 0.05, "belum terpejam atau belum pudar: {akhir:?}");
 }
+
+#[test]
+fn anak_pari_induk_sekuat_induknya() {
+    let mut t = regu();
+    t.munculkan(JenisMusuh::PariInduk, DIAM + Vec3::Z * 60.0, 30, Unsur::Air);
+    t.munculkan(JenisMusuh::Bayang, DIAM + Vec3::Z * 600.0, 30, Unsur::Air);
+    let mut anak = None;
+    for f in 0..60 * 30 {
+        langkah(&mut t, f as f32 * DT, Vec3::NEG_Z, MasukanTempur::default(), true);
+        t.hidupkan_lagi();
+        anak = t.musuh().iter().filter(|m| m.jenis == Some(JenisMusuh::Bayang)).map(|m| m.nomor).nth(1);
+        if anak.is_some() {
+            break;
+        }
+    }
+    let anak = anak.expect("Pari Induk tidak pernah bertelur");
+    // luka yang sama harus mengurangi porsi nyawa yang sama
+    let mut sisa = |n: u32| {
+        t.hantam(n, 40.0, Unsur::Tanah, &mut Keluaran::default());
+        t.musuh().iter().find(|m| m.nomor == n).map_or(0.0, |m| m.nyawa)
+    };
+    let (anak, saudara) = (sisa(anak), sisa(2));
+    assert!(anak > 0.0 && (anak - saudara).abs() < 0.02, "sisa nyawa anak {anak}, saudaranya {saudara}");
+}

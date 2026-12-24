@@ -7,14 +7,14 @@ use sb_kontrak::{KeadaanNaga, PoseNaga};
 const PAPAN: [Papan; 8] = [Papan::Cahaya, Papan::Api, Papan::Asap, Papan::Bintang, Papan::Kelopak, Papan::Salju, Papan::Percik, Papan::Kunang];
 const BOLA: [Bola; 8] = [Bola::Surya, Bola::Gerhana, Bola::Es, Bola::Air, Bola::Petir, Bola::Gelap, Bola::Perisai, Bola::Peluru];
 const SINAR: [Sinar; 3] = [Sinar::Cahaya, Sinar::Petir, Sinar::Benang];
-const BENDA: [Benda; 18] = [
+const BENDA: [Benda; 20] = [
     Benda::Tombak, Benda::Kristal, Benda::Batu, Benda::Stupa, Benda::Candi, Benda::Pohon, Benda::Akar, Benda::Lentera, Benda::Tulang, Benda::Gong,
-    Benda::Peti, Benda::Telur, Benda::Gerbang, Benda::Menara, Benda::Orang, Benda::Perahu, Benda::Wulan, Benda::Raka,
+    Benda::Peti, Benda::Telur, Benda::Gerbang, Benda::Menara, Benda::Orang, Benda::Perahu, Benda::Wulan, Benda::Raka, Benda::Pelita, Benda::Peluru,
 ];
-const SOSOK: [Sosok; 20] = [
+const SOSOK: [Sosok; 21] = [
     Sosok::Bayang, Sosok::Kembar, Sosok::Pelontar, Sosok::Perisai, Sosok::Penyelam, Sosok::Pengikat, Sosok::Penyanyi, Sosok::Cermin, Sosok::Penelan,
     Sosok::Ranjau, Sosok::Ubur, Sosok::Topeng, Sosok::PariInduk, Sosok::AkarMurka, Sosok::WatuMurka, Sosok::PenelanKapal, Sosok::KidungBeku,
-    Sosok::Wulan, Sosok::Raka, Sosok::Gerhana,
+    Sosok::Wulan, Sosok::Raka, Sosok::Gerhana, Sosok::Kawanan,
 ];
 
 /// Banyaknya angka untuk satu naga dan satu benda.

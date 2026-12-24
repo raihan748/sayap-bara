@@ -63,12 +63,16 @@ pub enum Benda {
     Wulan,
     /// Raka kecil, lentera terangkat.
     Raka,
+    /// Pelita terbang dari kertas; ratusan ekor di langit digambar oleh `cahaya.rs`.
+    Pelita,
+    /// Pecahan arang yang dilontarkan musuh; berpusat di titik asal, runcing ke +z.
+    Peluru,
 }
 
 impl Benda {
-    pub const NAMA: [&'static str; 18] = [
+    pub const NAMA: [&'static str; 20] = [
         "tombak", "kristal", "batu", "stupa", "candi", "pohon", "akar", "lentera", "tulang", "gong", "peti", "telur", "gerbang", "menara", "orang", "perahu",
-        "wulan", "raka",
+        "wulan", "raka", "pelita", "peluru",
     ];
 }
 
@@ -89,6 +93,8 @@ pub enum Sosok {
     Ubur,
     Topeng,
     PariInduk,
+    /// Seekor gagak abu; satu musuh Kawanan terdiri atas sembilan ekor.
+    Kawanan,
     AkarMurka,
     WatuMurka,
     PenelanKapal,
@@ -102,8 +108,8 @@ pub enum Sosok {
 }
 
 impl Sosok {
-    pub const NAMA: [&'static str; 20] = [
-        "bayang", "kembar", "pelontar", "perisai", "penyelam", "pengikat", "penyanyi", "cermin", "penelan", "ranjau", "ubur", "topeng", "pariinduk",
+    pub const NAMA: [&'static str; 21] = [
+        "bayang", "kembar", "pelontar", "perisai", "penyelam", "pengikat", "penyanyi", "cermin", "penelan", "ranjau", "ubur", "topeng", "pariinduk", "kawanan",
         "akarmurka", "watumurka", "penelankapal", "kidungbeku", "wulan", "raka", "gerhana",
     ];
 

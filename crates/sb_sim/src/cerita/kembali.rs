@@ -142,7 +142,14 @@ impl Cerita {
         }
         let s = self.beri_sisik(120 + 18 * self.simpan.bangunan[5] as u32);
         self.beri_xp(60, keluar);
-        warta(keluar, format!("Hadiah harian: {s} Sisik."));
+        // Kebun tingkat 3: tepat satu dari tiga tugas tiap hari membawa Inti.
+        if self.simpan.bangunan[5] >= 3 && (self.simpan.harian.hari as usize + n) % 3 == 0 {
+            let u = sb_isi::pulau(self.simpan.pulau).unsur;
+            self.beri_inti(u, 1);
+            warta(keluar, format!("Hadiah harian: {s} Sisik dan inti {u:?} dari kebun."));
+        } else {
+            warta(keluar, format!("Hadiah harian: {s} Sisik."));
+        }
         keluar.push(PerintahCerita::Simpan);
     }
 
@@ -224,7 +231,7 @@ impl Cerita {
         let lantai = m.lantai;
         let bos = (lantai % 10 == 0).then(|| ((lantai / 10 - 1) % sb_isi::BOS.len().max(1) as u32) as u8);
         m.sejak += dt;
-        self.info = InfoTujuan { teks: format!("Menara Seribu Sayap: lantai {lantai}"), ..Default::default() };
+        self.info = InfoTujuan { teks: format!("Menara Seribu Sayap: lantai {lantai}"), lawan: m.muncul, ..Default::default() };
         if !m.muncul {
             if m.sejak < 2.0 {
                 return;
@@ -262,13 +269,18 @@ impl Cerita {
 
     pub(super) fn mulai_gerhana(&mut self, keluar: &mut Vec<PerintahCerita>) {
         let selesai = (0..self.daftar.len().min(255)).all(|i| self.simpan.misi_selesai.contains(&(i as u8)));
-        if !self.simpan.tamat || !selesai || self.simpan.gerhana >= 5 {
+        if self.simpan.gerhana >= 5 {
+            return warta(keluar, "Kelima Gerhana sudah kamu lalui. Langit milikmu.");
+        }
+        if !self.simpan.tamat || !selesai {
             return warta(keluar, "Gerhana berikutnya terbuka setelah cerita ditamatkan.");
         }
         self.simpan.gerhana += 1;
         self.simpan.misi_selesai.clear();
         self.simpan.pulau = 0;
-        (self.jalan, self.ajak, self.sesi.menara, self.jeda) = (None, None, None, 3.0);
+        self.akhiri_menara(keluar);
+        self.sisi.lepas();
+        (self.jalan, self.ajak, self.jeda) = (None, None, 3.0);
         warta(keluar, format!("Gerhana {} turun. Musuh lebih kuat, hadiah lebih besar.", self.simpan.gerhana));
         keluar.extend([PerintahCerita::BersihkanMusuh, PerintahCerita::PindahPulau(0), PerintahCerita::Simpan]);
     }

@@ -4,7 +4,7 @@ use crate::rupa::{esc, lambang, nama_unsur, wajah};
 use sb_isi::aturan::*;
 use sb_isi::{BANGUNAN, KARTU, MISI, MUSUH, NAGA, PULAU, PUSAKA, ULTI};
 use sb_kontrak::Simpanan;
-use sb_kontrak::isi::{CaraDapat, DataNaga};
+use sb_kontrak::isi::{CaraDapat, DataNaga, JenisTitik, Tujuan};
 use sb_kontrak::simpan::{NagaPunya, Setelan};
 use sb_kontrak::ui::{AksiUi, HasilUi, LayarUi};
 
@@ -50,17 +50,33 @@ fn cara_dapat(c: CaraDapat) -> String {
     }
 }
 
+/// Isi pulau yang bisa dituntaskan: nama, sudah, dan seluruhnya.
+fn rincian(s: &Simpanan, pulau: u8) -> [(&'static str, usize, usize); 6] {
+    let milik = |k: &u32, j: JenisTitik| k / 10_000 == pulau as u32 && k / 100 % 100 == j as u32;
+    let titik = |j: JenisTitik| s.titik.iter().filter(|k| milik(k, j)).count();
+    // yang dijemput dihitung dari misi tamat, dan balapan dari rekornya
+    let jemput = |tamat: bool| {
+        let misi = MISI.iter().enumerate().filter(|(i, m)| m.pulau == pulau && (!tamat || s.misi_selesai.contains(&(*i as u8))));
+        misi.flat_map(|(_, m)| m.tujuan).filter(|t| matches!(t, Tujuan::Jemput { .. })).count()
+    };
+    let liar = NAGA.iter().enumerate().filter(|(_, d)| matches!(d.dapat, CaraDapat::Jinak { pulau: p, .. } if p == pulau));
+    [
+        ("Menara", titik(JenisTitik::Menara), 8),
+        ("Balapan", s.rekor.iter().filter(|r| milik(&r.0, JenisTitik::Balapan)).count(), 4),
+        ("Peti", titik(JenisTitik::Peti), 15),
+        ("Teka-teki", titik(JenisTitik::Teka), 5),
+        ("Naga liar", liar.clone().filter(|(i, _)| s.punya(*i as u8).is_some()).count(), liar.count()),
+        ("Warga dijemput", jemput(true), jemput(false)),
+    ]
+}
+
 fn peta(s: &Simpanan) -> String {
     let isi = PULAU.iter().enumerate().map(|(i, p)| {
         let i = i as u8;
         let buka = i <= s.pulau_terbuka;
         let selesai = MISI.iter().enumerate().filter(|(m, d)| d.pulau == i && s.misi_selesai.contains(&(*m as u8))).count();
         let cerita = MISI.iter().filter(|d| d.pulau == i).count();
-        let titik = |j: u32| s.titik.iter().filter(|k| **k / 10_000 == i as u32 && **k / 100 % 100 == j).count();
-        let rinci: String = [("Menara", 1, 8), ("Balapan", 3, 4), ("Peti", 2, 15), ("Teka-teki", 4, 5), ("Naga liar", 5, 4), ("Warga", 6, 6)]
-            .iter()
-            .map(|(n, j, t)| format!("<li>{n} {}/{t}</li>", titik(*j)))
-            .collect();
+        let rinci: String = rincian(s, i).iter().filter(|x| x.2 > 0).map(|(n, ada, t)| format!("<li>{n} {ada}/{t}</li>")).collect();
         let pergi = boleh(
             AksiUi::PergiPulau(i),
             "Terbang ke sana",
@@ -278,7 +294,7 @@ fn desa(s: &Simpanan, detik: f64) -> String {
         .collect();
     let jelajah = if pergi.is_empty() && cadangan.is_empty() { "<p>Semua naga sedang di formasi. Naga cadangan bisa dikirim menjelajah.</p>".into() } else { kisi(pergi + &cadangan) };
     let pohon = format!("<p>{} lentera menyala. Hiasan berikutnya dalam {} lentera.</p>{}", s.lentera, 7 - s.lentera % 7, bilah(s.lentera % 7, 7));
-    let latihan: String = [("Angin", "Terbang lebih lincah"), ("Bara", "Tempur lebih kuat"), ("Lentera", "Jelajah lebih jauh")]
+    let latihan: String = [("Angin", "Terbang lebih lincah"), ("Bara", "Tempur lebih kuat"), ("Lentera", "Sisik yang didapat lebih banyak")]
         .iter()
         .zip(s.penunggang)
         .enumerate()
@@ -334,7 +350,9 @@ fn album(s: &Simpanan) -> String {
         .enumerate()
         .map(|(i, m)| {
             let kenal = i < 32 && s.album_musuh & (1 << i) != 0;
-            halaman_album(kenal, m.nama, if kenal { format!("<p>{}</p>", esc(m.petunjuk)) } else { "<p>Temui di salah satu pulau.</p>".into() })
+            // Perpustakaan Lontar membuka kelemahan semua musuh
+            let kenal = kenal || s.bangunan[6] >= 1;
+            halaman_album(kenal, m.nama, if kenal { format!("<p>{}</p>", esc(m.petunjuk)) } else { "<p>Kalahkan sekali untuk mencatatnya.</p>".into() })
         })
         .collect();
     let jurus: String = ULTI
@@ -397,7 +415,7 @@ fn setelan(s: &Simpanan) -> String {
             s.menara_tertinggi,
             s.gerhana,
             tombol(AksiUi::MulaiMenara, "Daki Menara Seribu Sayap"),
-            tombol(AksiUi::MulaiGerhana, "Masuki Gerhana")
+            boleh(AksiUi::MulaiGerhana, "Masuki Gerhana", if s.gerhana >= 5 { Some("Kelima Gerhana sudah kamu lalui".into()) } else { (s.misi_selesai.len() < MISI.len()).then(|| "Tamatkan cerita putaran ini dulu".into()) })
         );
         isi += &kartu("Sesudah tamat", &badan);
     }
@@ -410,7 +428,8 @@ fn hasil(h: &HasilUi) -> String {
         let d = sb_isi::naga(id);
         format!(r#"<div class="ui-baru">{}<p>Naga baru: {}</p></div>"#, rupa(id), esc(d.nama))
     });
-    let aksi = if h.gagal { tombol(AksiUi::UlangiMisi, "Coba lagi") + &tombol(AksiUi::Tutup, "Terbang bebas") } else { tombol(AksiUi::Tutup, "Lanjut terbang") };
+    // hanya pendakian Menara Seribu Sayap yang berakhir dengan hasil gagal
+    let aksi = if h.gagal { tombol(AksiUi::MulaiMenara, "Coba lagi") + &tombol(AksiUi::Tutup, "Terbang bebas") } else { tombol(AksiUi::Tutup, "Lanjut terbang") };
     format!(
         r#"<div class="ui-bingkai ui-kecil{}" role="dialog" aria-modal="true"><div class="ui-isi"><h2>{}</h2><p>{}</p><ul class="ui-hadiah">{baris}</ul>{naga}<div class="ui-baris">{aksi}</div></div></div>"#,
         if h.gagal { " ui-gagal" } else { "" },
@@ -536,6 +555,30 @@ mod uji {
             assert!(harga <= 60 || h.contains(&format!("Kurang {} Sisik", harga - 60)), "{h}");
         }
         assert!(!html(&LayarUi::Setelan, &Simpanan::default(), None, 0.0).contains("Menara"));
+    }
+
+    /// Semua hitungan di Peta harus bisa mencapai penuh, dan tidak pernah lebih dari penuh.
+    #[test]
+    fn hitungan_peta_bisa_tuntas() {
+        let mut s = Simpanan { naga: (0..NAGA.len() as u8).map(|id| NagaPunya { id, ..Default::default() }).collect(), misi_selesai: (0..MISI.len() as u8).collect(), ..Default::default() };
+        for p in 0..PULAU.len() as u8 {
+            let kosong = rincian(&Simpanan::default(), p);
+            assert!(kosong.iter().all(|r| r.1 == 0), "{kosong:?}");
+            for (jenis, n) in [(JenisTitik::Menara, 8), (JenisTitik::Peti, 15), (JenisTitik::Teka, 5)] {
+                s.titik.extend((0..n).map(|i| sb_kontrak::simpan::kode_titik(p, jenis, i)));
+            }
+            s.rekor.extend((0..4).map(|i| (sb_kontrak::simpan::kode_titik(p, JenisTitik::Balapan, i), 30.0)));
+        }
+        for p in 0..PULAU.len() as u8 {
+            let r = rincian(&s, p);
+            assert!(r.iter().all(|r| r.1 == r.2), "pulau {p}: {r:?}");
+        }
+    }
+
+    #[test]
+    fn coba_lagi_sesudah_menara_mendaki_menara() {
+        let h = html(&LayarUi::Hasil(HasilUi { gagal: true, ..Default::default() }), &Simpanan::default(), Some(3), 0.0);
+        assert!(h.contains("data-aksi=\"menara\"") && !h.contains("data-aksi=\"ulangi\""), "{h}");
     }
 
     #[test]
