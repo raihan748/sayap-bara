@@ -457,3 +457,36 @@ fn manfaat_bangunan_dan_latihan_nyata() {
     };
     assert_eq!([tiang(0), tiang(1), tiang(2), tiang(3)], [0, 0, 1, 2]);
 }
+
+#[test]
+fn penunggang_topeng_menghadap_arah_terbangnya() {
+    let mut c = Cerita::dengan_misi(Simpanan::default(), SEMUA_VARIAN);
+    let ke = SEMUA_VARIAN[0].tujuan.iter().position(|t| matches!(t, Tujuan::Kejar { .. })).unwrap();
+    let mut pos = Vec3::new(0.0, 30.0, 0.0);
+    c.masuk(&konteks(&Datar, pos, &[]), &mut vec![]);
+    c.uji_tujuan(0, ke);
+    let (mut lalu, mut cocok, mut kepala, dt) = (None::<Vec3>, vec![], None::<glam::Quat>, 1.0 / 60.0);
+    // pemain membuntuti dari jauh supaya kejarannya berlangsung lama
+    for i in 0..3000 {
+        let mut gambar = vec![];
+        c.langkah(dt, &KonteksCerita { waktu: i as f32 * dt, ..konteks(&Datar, pos, &[]) }, &mut vec![], &mut gambar);
+        let Some((p, q, aksi)) = gambar.iter().find_map(|g| match g {
+            sb_kontrak::Gambar::Sosok { jenis: sb_kontrak::tampil::Sosok::SiTopeng, pos, putaran, aksi, .. } => Some((*pos, *putaran, *aksi)),
+            _ => None,
+        }) else {
+            continue;
+        };
+        assert!(q.is_normalized() && aksi[0] <= 2.0 && (0.0..=1.0).contains(&aksi[1]));
+        if let Some(k) = kepala {
+            assert!(k.angle_between(q) < 0.12, "menyentak {} rad di bingkai {i}", k.angle_between(q));
+        }
+        if let Some(l) = lalu.filter(|l| l.distance(p) > 0.05) {
+            cocok.push((q * Vec3::Z).dot((p - l).normalize()));
+        }
+        (lalu, kepala) = (Some(p), Some(q));
+        pos = pos.move_towards(p - Vec3::Y * 5.0, if pos.distance(p) > 140.0 { 60.0 * dt } else { 0.0 });
+    }
+    let mundur = cocok.iter().skip(120).filter(|d| **d < 0.5).count();
+    assert!(cocok.len() > 1500, "tidak terbang: {}", cocok.len());
+    assert!(mundur * 20 < cocok.len(), "{mundur} dari {} bingkai tidak menghadap geraknya", cocok.len());
+}

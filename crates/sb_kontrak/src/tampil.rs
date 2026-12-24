@@ -105,15 +105,17 @@ pub enum Sosok {
     Raka,
     /// Sang Gerhana: kepala Kala Rahu berambut korona, dua tangan melayang.
     Gerhana,
+    /// Si Penunggang Topeng dan naga ungunya; `Topeng` hanyalah pasukannya.
+    SiTopeng,
 }
 
 impl Sosok {
-    pub const NAMA: [&'static str; 21] = [
+    pub const NAMA: [&'static str; 22] = [
         "bayang", "kembar", "pelontar", "perisai", "penyelam", "pengikat", "penyanyi", "cermin", "penelan", "ranjau", "ubur", "topeng", "pariinduk", "kawanan",
-        "akarmurka", "watumurka", "penelankapal", "kidungbeku", "wulan", "raka", "gerhana",
+        "akarmurka", "watumurka", "penelankapal", "kidungbeku", "wulan", "raka", "gerhana", "sitopeng",
     ];
 
-    /// Nomor urut di antara yang bertulang dan punya rekaman gerak: empat bos, Wulan, Raka, Sang Gerhana.
+    /// Nomor urut di antara yang bertulang dan punya rekaman gerak: empat bos, Wulan, Raka, Sang Gerhana, Penunggang Topeng.
     /// Bagi mereka `fase` adalah detik.
     pub fn bertulang(self) -> Option<usize> {
         (self as usize).checked_sub(Sosok::AkarMurka as usize)

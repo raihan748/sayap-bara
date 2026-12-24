@@ -11,10 +11,10 @@ const BENDA: [Benda; 20] = [
     Benda::Tombak, Benda::Kristal, Benda::Batu, Benda::Stupa, Benda::Candi, Benda::Pohon, Benda::Akar, Benda::Lentera, Benda::Tulang, Benda::Gong,
     Benda::Peti, Benda::Telur, Benda::Gerbang, Benda::Menara, Benda::Orang, Benda::Perahu, Benda::Wulan, Benda::Raka, Benda::Pelita, Benda::Peluru,
 ];
-const SOSOK: [Sosok; 21] = [
+const SOSOK: [Sosok; 22] = [
     Sosok::Bayang, Sosok::Kembar, Sosok::Pelontar, Sosok::Perisai, Sosok::Penyelam, Sosok::Pengikat, Sosok::Penyanyi, Sosok::Cermin, Sosok::Penelan,
     Sosok::Ranjau, Sosok::Ubur, Sosok::Topeng, Sosok::PariInduk, Sosok::AkarMurka, Sosok::WatuMurka, Sosok::PenelanKapal, Sosok::KidungBeku,
-    Sosok::Wulan, Sosok::Raka, Sosok::Gerhana, Sosok::Kawanan,
+    Sosok::Wulan, Sosok::Raka, Sosok::Gerhana, Sosok::Kawanan, Sosok::SiTopeng,
 ];
 
 /// Banyaknya angka untuk satu naga dan satu benda.

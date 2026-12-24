@@ -734,6 +734,19 @@ impl Permainan {
                 self.laga.uji_naga(n);
                 self.turuti();
             }
+            // `taruh:x,y,z,hadap`
+            "taruh" => {
+                let v: Vec<f32> = angka.split(',').filter_map(|s| s.parse().ok()).collect();
+                if let [x, y, z, hadap] = v[..] {
+                    self.naga.taruh(Vec3::new(x, y, z), hadap);
+                    self.kamera.lompat(hadap);
+                }
+            }
+            // `tujuan:3.1`: langsung ke tujuan kedua misi nomor 3
+            "tujuan" => {
+                let (misi, ke) = angka.split_once('.').unwrap_or((angka, "0"));
+                self.laga.cerita.uji_tujuan(misi.parse().unwrap_or(0), ke.parse().unwrap_or(0));
+            }
             "" => {}
             _ => match sb_ui::baca_aksi(perintah) {
                 Some(AksiUi::Buka(l)) => self.buka_menu(l),

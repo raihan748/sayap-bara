@@ -11,16 +11,17 @@ use sb_kontrak::Gambar;
 use sb_kontrak::hitung::redam;
 use sb_kontrak::tampil::Sosok;
 
-const BANYAK: usize = 8;
+const BANYAK: usize = 9;
 const PENUNGGANG: usize = 6;
 const GERHANA: usize = 7;
+const SITOPENG: usize = 8;
 /// Satuan pahatan penunggang dalam meter naga.
 const BESAR: f32 = 2.2;
-pub const NAMA: [&str; BANYAK] = ["akarmurka", "watumurka", "penelankapal", "kidungbeku", "wulan", "raka", "penunggang", "gerhana"];
+pub const NAMA: [&str; BANYAK] = ["akarmurka", "watumurka", "penelankapal", "kidungbeku", "wulan", "raka", "penunggang", "gerhana", "sitopeng"];
 /// Kaki bos darat diangkat supaya menapak pada jarak yang dipakai simulasi (0,8 jari-jari).
-const ANGKAT: [f32; BANYAK] = [0.18, 0.30, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+const ANGKAT: [f32; BANYAK] = [0.18, 0.30, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 /// Lentera di tangan atau remang di depan tokoh: letak di model dan kuatnya.
-const LAMPU: [[f32; 4]; BANYAK] = [[0.0; 4], [0.0; 4], [0.0; 4], [0.0; 4], [-0.25, 0.85, 0.75, 0.75], [0.19, 0.70, 0.24, 0.95], [0.0, 0.30, 0.22, 0.30], [0.0, -0.42, 0.95, 0.45]];
+const LAMPU: [[f32; 4]; BANYAK] = [[0.0; 4], [0.0; 4], [0.0; 4], [0.0; 4], [-0.25, 0.85, 0.75, 0.75], [0.19, 0.70, 0.24, 0.95], [0.0, 0.30, 0.22, 0.30], [0.0, -0.42, 0.95, 0.45], [0.0, 0.52, 0.72, 0.10]];
 /// Kekuatan rona dari permainan; tokoh manusia tidak diwarnai ulang.
 const RONA: f32 = 0.45;
 
@@ -30,7 +31,11 @@ fn nomor(nama: &str) -> Result<usize, String> {
 
 /// Tempat tokoh di `NAMA`; penunggang menyela di antara Raka dan Sang Gerhana karena ia bukan sosok lepas.
 fn letak(s: Sosok) -> Option<usize> {
-    if s == Sosok::Gerhana { Some(GERHANA) } else { s.bertulang() }
+    match s {
+        Sosok::Gerhana => Some(GERHANA),
+        Sosok::SiTopeng => Some(SITOPENG),
+        _ => s.bertulang(),
+    }
 }
 
 fn manusia(i: usize) -> bool {
@@ -139,7 +144,7 @@ impl TokohGpu {
         if m.tulang.is_empty() || m.klip.iter().any(|k| k.tulang != m.tulang.len()) {
             return Err(format!("tokoh {nama}: rangka dan geraknya tidak cocok"));
         }
-        let b = Barang::baru(gl, m.cari(nama)?)?;
+        let b = Barang::baru(gl, m.cari(&format!("{nama}_0")).or_else(|_| m.cari(nama))?)?;
         self.aset[i].model = Some((b, m.tulang.clone(), m.klip.clone()));
         Ok(())
     }

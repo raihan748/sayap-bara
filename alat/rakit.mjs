@@ -49,7 +49,7 @@ const fSb = tulis('sb', 'js', Buffer.from(readFileSync(join(kerja, 'sb.js'), 'ut
 // daftar model: nama asli -> [alamat, ukuran], supaya kemajuan muat dihitung dari ukuran sebenarnya
 // tubuh naga selain Bara diunduh saat pertama kali diperlukan
 const jadi = join(akar, 'model/jadi'), daftar = {}, nanti = {};
-for (const f of readdirSync(jadi)) { const i = f.lastIndexOf('.'), isi = readFileSync(join(jadi, f)); (/^(wyvern|ular|amfiter|kolosal|pari|akarmurka|watumurka|penelankapal|kidungbeku|wulan|raka|penunggang|gerhana)/.test(f) ? nanti : daftar)[f] = [tulis(f.slice(0, i), f.slice(i + 1), isi), isi.length]; }
+for (const f of readdirSync(jadi)) { const i = f.lastIndexOf('.'), isi = readFileSync(join(jadi, f)); (/^(wyvern|ular|amfiter|kolosal|pari|akarmurka|watumurka|penelankapal|kidungbeku|wulan|raka|penunggang|gerhana|sitopeng)/.test(f) ? nanti : daftar)[f] = [tulis(f.slice(0, i), f.slice(i + 1), isi), isi.length]; }
 const js = readFileSync(join(akar, 'web/mulai.js'), 'utf8').replace('./sb.js', './' + fSb).replace('/*ASET*/{}', JSON.stringify(daftar)).replace('/*NANTI*/{}', JSON.stringify(nanti)).replace('/*WASM*/[]', JSON.stringify([fWasm, wasm.length]));
 const fJs = tulis('mulai', 'js', Buffer.from(js));
 

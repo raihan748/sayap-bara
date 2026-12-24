@@ -71,11 +71,12 @@ pub fn jari_jaring(j: &Jaring) -> f32 {
     Vec3::from_array([0, 1, 2].map(|i| j.kecil[i].abs().max((j.kecil[i] + j.besar[i] * 65535.0).abs()))).length() * 1.25
 }
 
-/// Nenek Wulan dan Raka memakai jaring cadangan dari `benda.sbm`.
+/// Nenek Wulan dan Raka memakai jaring cadangan dari `benda.sbm`, Si Penunggang Topeng jaring pasukannya.
 pub fn jaring(s: Sosok) -> usize {
     match s {
         Sosok::Wulan => Benda::Wulan as usize,
         Sosok::Raka => Benda::Raka as usize,
+        Sosok::SiTopeng => BENDA + Sosok::Topeng as usize,
         _ => BENDA + s as usize,
     }
 }
@@ -147,8 +148,8 @@ impl SosokGpu {
     pub fn pasang(&mut self, gl: &Gl, nama: &str, m: &Model) -> Result<(), String> {
         let (awal, daftar): (usize, &[&str]) = if nama == "benda" { (0, &Benda::NAMA) } else { (BENDA, &Sosok::NAMA) };
         for ((n, jala), jari) in daftar.iter().zip(self.jala.iter_mut().skip(awal)).zip(self.jari.iter_mut().skip(awal)) {
-            // Wulan dan Raka hanya ada di berkas benda, Sang Gerhana hanya sebagai tokoh bertulang
-            if awal > 0 && matches!(*n, "wulan" | "raka" | "gerhana") {
+            // Wulan dan Raka hanya ada di berkas benda, Sang Gerhana dan Si Penunggang Topeng hanya sebagai tokoh bertulang
+            if awal > 0 && matches!(*n, "wulan" | "raka" | "gerhana" | "sitopeng") {
                 continue;
             }
             let j = m.cari(n)?;

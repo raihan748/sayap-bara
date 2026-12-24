@@ -30,6 +30,9 @@ pub(super) struct Jalan {
     maju: f32,
     /// Lentera kawalan atau Penunggang Topeng.
     gerak: Vec3,
+    /// Laju Penunggang Topeng yang dihaluskan (m/s) dan miring badannya saat berbelok; hanya untuk tampilan.
+    laju: Vec3,
+    miring: f32,
     tiba: bool,
     /// Berapa kali waktunya habis: tiap kali waktunya dilonggarkan dan gerbangnya dilebarkan.
     ulang: u8,
@@ -44,6 +47,13 @@ impl Jalan {
 impl Cerita {
     fn berikutnya(&self) -> Option<usize> {
         (0..self.daftar.len().min(255)).find(|i| !self.simpan.misi_selesai.contains(&(*i as u8)))
+    }
+
+    /// Lompat ke satu tujuan misi tanpa mengerjakan yang sebelumnya, hanya untuk uji.
+    pub fn uji_tujuan(&mut self, misi: u8, ke: usize) {
+        if self.daftar.get(misi as usize).is_some_and(|m| ke < m.tujuan.len()) {
+            self.jalan = Some(Jalan { id: misi, ke, disapa: true, ..Default::default() });
+        }
     }
 
     pub(super) fn mulai_misi(&mut self, n: u8, keluar: &mut Vec<PerintahCerita>) {
@@ -310,6 +320,11 @@ impl Cerita {
                 teks
             }
             Tujuan::Kejar { detik, teks, .. } => {
+                let dulu = j.gerak;
+                if !j.tiba {
+                    // menunggu sambil membelakangi pengejarnya, siap kabur
+                    j.laju = (j.gerak - k.pos) * Vec3::new(1.0, 0.0, 1.0);
+                }
                 j.tiba |= datar(k.pos, j.gerak) < 250.0;
                 if j.tiba {
                     let s = j.sejak * 0.13;
@@ -320,8 +335,11 @@ impl Cerita {
                     }
                 }
                 selesai = j.maju >= detik;
-                let putaran = glam::Quat::from_rotation_y(j.sejak * 0.13 + 1.57);
-                g.taruh(j.gerak, Gambar::Sosok { jenis: Sosok::Topeng, pos: j.gerak, putaran, skala: 6.0, fase: j.sejak * 4.0, luka: 0.0, warna: [1.0; 4], nyala: 0.6, aksi: [0.0; 2] });
+                let putaran = hadap_terbang(&mut j.laju, &mut j.miring, (j.gerak - dulu) / dt.max(1e-4), dt);
+                // sesekali naganya meraung ke arah pengejar
+                let raung = (j.sejak % 13.0 - 10.0) / 2.4;
+                let aksi = if j.tiba && (0.0..1.0).contains(&raung) { [2.0, raung] } else { [0.0; 2] };
+                g.taruh(j.gerak, Gambar::Sosok { jenis: Sosok::SiTopeng, pos: j.gerak, putaran, skala: 6.0, fase: j.sejak, luka: 0.0, warna: [1.0; 4], nyala: 0.6, aksi });
                 info.pos = Some(j.gerak);
                 info.kemajuan = Some((j.maju as u16, detik.ceil() as u16));
                 teks
@@ -467,6 +485,19 @@ pub(super) fn gambar_gerbang(g: &mut Kanvas, titik: &[Vec3], ke: usize) {
         let (warna, nyala) = if n == ke { (EMAS, 1.0) } else { (REDUP, 0.15) };
         g.taruh(*p, Gambar::Benda { jenis: Benda::Gerbang, pos: *p, putaran, skala: Vec3::splat(23.0), warna, nyala });
     }
+}
+
+/// Arah hadap penunggang yang terbang dengan laju `v`: mengikuti gerak sebenarnya, mendongak saat menanjak, miring ke dalam tikungan.
+fn hadap_terbang(laju: &mut Vec3, miring: &mut f32, v: Vec3, dt: f32) -> glam::Quat {
+    let sudut = |a: Vec3| a.x.atan2(a.z);
+    let lama = sudut(*laju);
+    if v.is_finite() && v.length() > 0.5 {
+        *laju = if laju.length_squared() < 0.01 { v } else { laju.lerp(v, 1.0 - (-2.2 * dt).exp()) };
+    }
+    let belok = (sudut(*laju) - lama + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+    *miring = sb_kontrak::hitung::redam(*miring, (-belok / dt.max(1e-3) * 0.9).clamp(-0.65, 0.65), 2.0, dt);
+    let dongak = laju.y.atan2(datar(*laju, Vec3::Y * laju.y).max(1e-3)).clamp(-0.5, 0.5);
+    glam::Quat::from_rotation_y(sudut(*laju)) * glam::Quat::from_rotation_x(-dongak) * glam::Quat::from_rotation_z(*miring)
 }
 
 /// Orang yang menunggu dijemput: menghadap naga yang datang, badannya ikut bergoyang menahan rindu.
