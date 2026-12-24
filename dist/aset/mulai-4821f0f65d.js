@@ -10,10 +10,26 @@ const kabar = id('kabar'), batang = document.querySelector('.muat');
 let selesai = 0;
 const total = WASM[1] + Object.values(ASET).reduce((a, [, n]) => a + n, 0);
 
+/**
+ * Unduhan yang dicoba lagi, jedanya berlipat dua mulai satu detik. Jawaban 404 saat versi baru sedang
+ * disebarkan bisa tersimpan di browser, jadi percobaan ulang melewati simpanan itu.
+ */
+async function minta(berkas, kali, baca = r => r) {
+  for (let coba = 1; ; coba++) {
+    try {
+      const r = await fetch(new URL(berkas, import.meta.url), coba > 1 ? { cache: 'reload' } : {});
+      if (!r.ok) throw new Error(`${berkas}: ${r.status}`);
+      return await baca(r);
+    } catch (galat) {
+      if (coba >= kali) throw galat;
+      await new Promise(r => setTimeout(r, 1000 * 2 ** (coba - 1)));
+    }
+  }
+}
+
 /** Unduh sambil melaporkan kemajuan. */
 async function ambil([berkas, ukuran]) {
-  const r = await fetch(new URL(berkas, import.meta.url));
-  if (!r.ok) throw new Error(`${berkas}: ${r.status}`);
+  const r = await minta(berkas, 4);
   const baca = r.body.getReader(), potong = [];
   let n = 0;
   for (;;) {
@@ -64,26 +80,12 @@ async function pasang(nama, blob) {
   else sb.pasang_gambar(nama.slice(0, -5), await createImageBitmap(blob, hemat && NANTI[nama] && nama.endsWith('_warna.webp') ? { ...olah, resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' } : olah));
 }
 
-/** Unduhan di tengah permainan: sinyal yang putus sebentar dicoba lagi sampai sekitar satu menit. */
-async function ambilSabar(berkas) {
-  for (let coba = 0; ; coba++) {
-    try {
-      const r = await fetch(new URL(berkas, import.meta.url));
-      if (!r.ok) throw new Error(`${berkas}: ${r.status}`);
-      return await r.blob();
-    } catch (galat) {
-      if (coba >= 5) throw galat;
-      await new Promise(r => setTimeout(r, 2000 * 2 ** coba));
-    }
-  }
-}
-
 // naga baru: tubuhnya diunduh diam-diam, sementara itu ia memakai tubuh Bara
 window.addEventListener('sb-model', async e => {
   for (const nama of [`${e.detail}_warna.webp`, `${e.detail}_tinggi.webp`, `${e.detail}_arah.webp`, `${e.detail}.sbm`]) {
     const a = NANTI[nama];
     if (!a) continue;
-    try { await pasang(nama, await ambilSabar(a[0])); } catch (galat) { console.warn('Model belum terunduh', galat); }
+    try { await pasang(nama, await minta(a[0], 7, r => r.blob())); } catch (galat) { console.warn('Model belum terunduh', galat); }
   }
 });
 window.addEventListener('sb-ekspor', async e => {

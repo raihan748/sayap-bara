@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/aset/(.*)",
+      "source": "/aset/(.*)\\.(wasm|sbm|webp|woff2)",
       "headers": [
         {
           "key": "Cache-Control",
