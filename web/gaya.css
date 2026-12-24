@@ -57,6 +57,8 @@ h1::after{background-image:linear-gradient(#fffbe8,#ffb04a);-webkit-mask:linear-
 .pilihan{display:flex;align-items:center;gap:10px}
 [data-layar=judul] .pilihan{animation:tampil 1.2s .9s both}
 @keyframes tampil{from{opacity:0}}
+.buatan{display:flex;align-items:center;gap:9px;margin-top:20px;font-size:16px;text-shadow:0 1px 3px rgb(16 18 46/.8)}
+.buatan svg{height:32px;flex:none;fill:var(--kunyit)}.buatan .hati{fill:#ff6a2b}
 button{font:700 24px/1 Papan,'Arial Narrow',sans-serif;color:var(--wedel);background:var(--kunyit);border:0;padding:17px 40px 18px;min-height:56px;cursor:pointer;touch-action:manipulation;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%,10px 50%)}
 button:hover{background:#ffc85e}
 button:active{background:var(--gading)}
@@ -127,6 +129,7 @@ dd{margin:0;text-shadow:0 1px 6px var(--wedel)}
   .kendali dl{gap:2px}
   h1{font-size:64px}
   button{font-size:21px;min-height:48px;padding:13px 34px}
+  .buatan{margin-top:12px;font-size:14px}.buatan svg{height:26px}
 }
 @media (prefers-reduced-motion:reduce){#muka,#fajar,#warta{transition:none!important}.pelita,.pilihan,#papan,#petunjuk,#sentuh{animation:none!important}}
 .tanpa-js{position:fixed;inset:auto 24px 24px;z-index:2;background:var(--wedel)}

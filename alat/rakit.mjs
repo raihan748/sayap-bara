@@ -68,8 +68,9 @@ css = css.replaceAll('aset/naga.webp', tulis('naga', 'webp', readFileSync(join(a
 const fCss = tulis('gaya', 'css', Buffer.from(css));
 html = html.replaceAll('aset/gaya.css', `aset/${fCss}`).replaceAll('aset/mulai.js', `aset/${fJs}`).replaceAll('aset/sb.wasm', `aset/${fWasm}`);
 writeFileSync(join(dist, 'index.html'), html);
-// vercel.json ikut masuk dist/: yang diunggah hanya folder itu, bukan kode sumbernya
-for (const n of ['ikon.svg', 'vercel.json']) cpSync(join(akar, 'web', n), join(dist, n));
+cpSync(join(akar, 'web/ikon.svg'), join(dist, 'ikon.svg'));
+// Vercel membaca vercel.json di akar repo lalu menyajikan dist/ yang ikut disimpan di git. Aturan keamanannya disalin untuk alat/sajikan.mjs.
+writeFileSync(join(dist, 'vercel.json'), JSON.stringify({ headers: JSON.parse(readFileSync(join(akar, 'vercel.json'), 'utf8')).headers }, null, 2) + '\n');
 writeFileSync(join(dist, 'LISENSI-HURUF.txt'), ['barlow-semi-condensed', 'grenze-gotisch'].map(p => readFileSync(join(alat, 'node_modules/@fontsource', p, 'LICENSE'), 'utf8')).join('\n\n----------------\n\n'));
 
 let mentah = 0, kecil = 0;

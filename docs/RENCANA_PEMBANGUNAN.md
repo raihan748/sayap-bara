@@ -271,7 +271,7 @@ Bot membuktikan game bisa ditamatkan, bukan bahwa game itu seru. Rasa seru hanya
 
 - Rakit di laptop menjadi `dist/`, lalu kirim sebagai situs statis. Vercel tidak perlu memasang Rust.
 - `.wasm` ada di daftar jenis berkas yang dikompres otomatis oleh Vercel. Ukuran unduhan nyata tetap diperiksa setelah deploy.
-- Yang diunggah hanya isi `dist/`, termasuk `vercel.json` di bawah ini (asalnya `web/vercel.json`). Kode sumber dan berkas Blender tidak ikut.
+- `dist/` ikut disimpan di git. Vercel terhubung ke repo GitHub dan, menurut `vercel.json` di akar, menyajikan `dist/` tanpa merakit apa pun. Sebelum mengirim, selalu rakit rilis penuh dengan `node alat/rakit.mjs`; hasil `--cepat` jangan disimpan.
 - Server lokal `alat/sajikan.mjs` memakai aturan keamanan dari berkas yang sama, jadi pelanggaran ketahuan sebelum diunggah.
 - `wasm-opt` hanya boleh memakai fitur WebAssembly yang didukung luas. `--all-features` pernah menghasilkan berkas yang ditolak browser; perakit sekarang memeriksanya.
 - `wasm-opt` kadang memperbesar hasil terkompresi, jadi keduanya dibandingkan sebelum dipilih.

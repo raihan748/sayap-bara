@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Sayap Bara</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Terbang bersama naga api di atas Kepulauan Arunika, langsung di browser.">
+<meta name="author" content="Baranala Studio Game">
+<meta name="theme-color" content="#141433">
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="preload" href="aset/grenze-gotisch-latin-800-normal-810f1de73c.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="aset/gaya-acdcd8d7e8.css">
+</head>
+<body data-layar="muat" data-alat="papan-ketik">
+<canvas id="kanvas" aria-label="Pulau Arunika dilihat dari belakang naga"></canvas>
+
+<div id="papan">
+  <p class="angka"><b id="laju">0</b> km/jam</p>
+  <div id="tenaga" class="kain" role="img" aria-label="Tenaga sayap"><i></i></div>
+  <p class="angka"><b id="tinggi">0</b> m</p>
+</div>
+<p id="petunjuk" role="status"></p>
+<p id="warta" role="status"></p>
+
+<div id="sentuh" aria-hidden="true">
+  <div id="tongkat"><i></i></div>
+  <div class="tombol" data-tombol="kepak"><svg viewBox="0 0 24 24"><path d="M12 19c-1-5-4-8-10-9 3-3 7-3 10 1 3-4 7-4 10-1-6 1-9 4-10 9Z"/></svg><span>Kepak</span></div>
+  <div class="tombol" data-tombol="tukik"><svg viewBox="0 0 24 24"><path d="M12 21 7 12 3 4l7 5h4l7-5-4 8-5 9Z"/></svg><span>Tukik</span></div>
+  <div class="tombol" data-tombol="putar"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.4 5l2.6 1A5.2 5.2 0 1 0 12 6.8V10L6.6 5.4 12 1v3Z"/></svg><span>Putar</span></div>
+  <div class="tombol" data-tombol="darat"><svg viewBox="0 0 24 24"><path d="M3 19h18v2.400H3V19Z"/><path class="panah" d="m12 17-6-7h4V3h4v7h4l-6 7Z"/></svg><span class="di-udara">Mendarat</span><span class="di-bumi">Terbang</span></div>
+</div>
+
+<main id="muka">
+  <div id="fajar" aria-hidden="true">
+    <i class="terbit"></i><i class="bintang"></i>
+    <svg class="gunung" viewBox="-200 0 400 100"><defs><linearGradient id="kabut" x2="0" y2="1"><stop stop-color="#3b3059"/><stop offset=".45" stop-color="#4a3a60" stop-opacity=".85"/><stop offset="1" stop-color="#5a4566" stop-opacity="0"/></linearGradient></defs><path fill="url(#kabut)" d="M-200 68L-200 58 -120 52 -80 47 -69 39.3 -57.5 34.5 -52 31.8 -46.3 27 -40.6 21.7 -35.8 18.7 -31.3 17.6 -27.5 19.9 -23 23.6 -18.9 28.1 -14.4 34.5 -8.8 41.2 -3.2 45.7 0.6 44.2 4.3 42.7 11.8 42 20.4 44.2 23 47.9 32.4 49.4 43.6 47.6 49.3 46.8 55.6 47.9 57.5 48.7 64.2 45.7 69.9 40.4 75.5 36.3 80 34.5 95 33 130 41 200 52 200 68Z"/></svg>
+    <i class="pelita"></i><i class="pelita dua"></i>
+  </div>
+  <div class="judul">
+    <h1 data-teks="Sayap Bara">Sayap Bara</h1>
+    <div class="muat" role="progressbar" aria-label="Memuat permainan" aria-valuemin="0" aria-valuemax="100"></div>
+    <p id="kabar" role="status">Mengunduh Pulau Arunika</p>
+    <div class="pilihan">
+      <button id="terbang" type="button">Terbang</button>
+      <button id="cara" type="button" aria-expanded="false" aria-controls="kendali">Kendali</button>
+    </div>
+    <button id="ulang" type="button" hidden>Muat ulang</button>
+    <p class="buatan"><svg viewBox="180 40 720 890" aria-hidden="true"><path fill-rule="evenodd" d="M540,58C562,156 604,228 668,304C686,326 702,346 716,368C736,354 748,336 752,310C798,372 814,432 806,490C814,510 822,530 826,550C850,536 866,516 874,486C914,600 890,700 806,762C764,794 712,824 716,866C725,866 735,866 744,866C752,866 757,871 757,879C757,886 757,894 757,901C757,909 752,914 744,914C676,914 608,914 540,914C472,914 404,914 336,914C328,914 323,909 323,901C323,894 323,886 323,879C323,871 328,866 336,866C345,866 355,866 364,866C368,824 316,794 274,762C190,700 166,600 206,486C214,516 230,536 254,550C258,530 266,510 274,490C266,432 282,372 328,310C332,336 344,354 364,368C378,346 394,326 412,304C476,228 518,156 540,58ZM540,196C552,280 612,334 612,416C612,468 576,498 540,530C504,498 468,468 468,416C468,334 528,280 540,196ZM652,356C742,438 752,520 676,540C660,544 644,534 638,520C676,480 676,420 652,356ZM428,356C338,438 328,520 404,540C420,544 436,534 442,520C404,480 404,420 428,356ZM764,500C832,590 822,700 706,768C690,776 684,764 694,750C760,680 782,596 764,500ZM316,500C248,590 258,700 374,768C390,776 396,764 386,750C320,680 298,596 316,500ZM540,612C562,560 606,546 642,560C694,582 700,644 668,694C638,740 588,776 540,818C492,776 442,740 412,694C380,644 386,582 438,560C474,546 518,560 540,612Z"/><path class="hati" d="M540,612C562,560 606,546 642,560C694,582 700,644 668,694C638,740 588,776 540,818C492,776 442,740 412,694C380,644 386,582 438,560C474,546 518,560 540,612Z"/></svg>Made by Baranala Studio Game</p>
+  </div>
+  <section class="kendali" id="kendali" aria-label="Kendali">
+    <dl class="papan-ketik">
+      <div><dt>W A S D</dt><dd>mengemudi</dd></div>
+      <div><dt>Spasi</dt><dd>mengepak, naik</dd></div>
+      <div><dt>Shift</dt><dd>menukik</dd></div>
+      <div><dt>E</dt><dd>mendarat, lepas landas</dd></div>
+      <div><dt>Q</dt><dd>berguling</dd></div>
+      <div><dt>Klik kiri, F</dt><dd>menyembur</dd></div>
+      <div><dt>R</dt><dd>keahlian naga</dd></div>
+      <div><dt>G</dt><dd>pamungkas, tahan untuk jurus ganda</dd></div>
+      <div><dt>1 2 3</dt><dd>ganti naga</dd></div>
+      <div><dt>Tab</dt><dd>menu</dd></div>
+      <div><dt>Klik kanan</dt><dd>tahan untuk kemudi mouse</dd></div>
+      <div><dt>X</dt><dd>mengerem</dd></div>
+      <div><dt>Esc</dt><dd>jeda</dd></div>
+    </dl>
+    <dl class="sentuh">
+      <div><dt>Jempol kiri</dt><dd>mengemudi</dd></div>
+      <div><dt>Tombol kanan</dt><dd>terbang, menyembur, keahlian, pamungkas</dd></div>
+      <div><dt>Potret naga</dt><dd>ganti naga</dd></div>
+      <div><dt>Geser di kanan</dt><dd>melihat sekeliling</dd></div>
+    </dl>
+    <dl class="gamepad">
+      <div><dt>Stik kiri</dt><dd>mengemudi</dd></div>
+      <div><dt>Stik kanan</dt><dd>melihat sekeliling</dd></div>
+      <div><dt>A</dt><dd>mengepak, naik</dd></div>
+      <div><dt>B</dt><dd>menukik</dd></div>
+      <div><dt>X</dt><dd>mendarat, lepas landas</dd></div>
+      <div><dt>RB</dt><dd>berguling</dd></div>
+      <div><dt>RT</dt><dd>menyembur</dd></div>
+      <div><dt>LB</dt><dd>keahlian naga</dd></div>
+      <div><dt>Y</dt><dd>pamungkas, tahan untuk jurus ganda</dd></div>
+      <div><dt>Panah</dt><dd>ganti naga</dd></div>
+      <div><dt>Select</dt><dd>menu</dd></div>
+      <div><dt>LT</dt><dd>mengerem</dd></div>
+      <div><dt>Start</dt><dd>jeda</dd></div>
+    </dl>
+  </section>
+</main>
+<noscript><p class="tanpa-js">Permainan ini memerlukan JavaScript. Nyalakan JavaScript, lalu muat ulang halaman.</p></noscript>
+<script type="module" src="aset/mulai-aa94acba6c.js"></script>
+</body>
+</html>

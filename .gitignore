@@ -1,5 +1,4 @@
 /target/
-/dist/
 __pycache__/
 /alat/node_modules/
 /.vercel/
